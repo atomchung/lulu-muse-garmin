@@ -1,0 +1,41 @@
+"""For the maintainer: make the files that a wearer downloads, for the relay that everyone shares.
+
+  python3 release.py https://RELAY OUTPUT_FOLDER
+
+Compiles the face for every watch into OUTPUT_FOLDER and writes muse/lulu.py and SKILL.md. Always sign with the same key
+(SIGNING_KEY), or nobody can update.
+"""
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from pathlib import Path
+import re
+import sys
+
+import build
+import configure
+
+ROOT = Path(__file__).resolve().parent
+
+
+def main(address, folder):
+    configure.main(address)
+    (ROOT/'WristTools.py').replace(ROOT/'muse/lulu.py')
+    skill = (ROOT/'Skill.template').read_text(encoding='utf-8').replace('{{RULES}}', configure.rules())
+    (ROOT/'SKILL.md').write_text(skill, **configure.PLAIN)
+    (ROOT/'Pair.txt').unlink()
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    devices = re.findall(r'product id="(\w+)"', (ROOT/'watchface/manifest.xml').read_text(encoding='utf-8'))
+    build.signing_key()
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda device: build.compile_face(device, folder/f'LULU-{device}.prg'), devices))
+    sums = ''.join(f'{sha256(file.read_bytes()).hexdigest()}  {file.name}\n' for file in sorted(folder.glob('LULU-*.prg')))
+    (folder/'SHA256SUMS.txt').write_text(sums, **configure.PLAIN)
+    print(len(devices), 'watches in', folder)
+
+
+if __name__ == '__main__':
+    build.utf8()
+    if len(sys.argv) != 3:
+        raise SystemExit(__doc__)
+    main(*sys.argv[1:])

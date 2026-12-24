@@ -1,6 +1,6 @@
 # 中转服务
 
-手表和 Muse 都只跟这个服务沟通。它是一个 Cloudflare Worker 加一个 D1 数据库，放在你自己的账号里。部署步骤见 [AGENTS.md](../AGENTS.md#3-relay-and-watch-face)。
+手表和 Muse 都只跟这个服务沟通。它是一个 Cloudflare Worker 加一个 D1 数据库，放在你自己的账号里。部署步骤见 [self-host.md](../docs/self-host.md#3-relay-and-watch-face)。
 
 - 手表产生十分钟有效的六位码，Muse 用它换到自己的凭证。手表和 Muse 的凭证分开验证。
 - 数据库会保留问答内容，没有自动删除，也不能只撤销一组配对。所以这份服务是给你自己用的，不要直接开放给别人。

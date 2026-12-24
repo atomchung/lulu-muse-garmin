@@ -1,0 +1,55 @@
+---
+name: lulu-muse-garmin
+description: Install, pair, run, update or remove Lulu, the capybara on the user's Garmin watch face that Muse speaks through. Use when the user asks to set up Lulu, gives the six digits shown on the watch, wants to update or delete Lulu, or when the Lulu hook wakes you.
+---
+
+# 嚕嚕
+
+嚕嚕住在使用者的 Garmin 錶面上，由你（Muse）來演出和說話。用使用者的語言回答。需要使用者親手做的事，一次只說一件。
+
+你要有私人的 Linux 或 macOS 環境、Python 3.11 以上，以及能定時執行指令的 hook。缺一樣就先告訴使用者，不要開始。
+
+工具是這個 checkout 裡的 `muse/lulu.py`，不用安裝套件。以下指令都用 `python3 -B` 加它的完整路徑執行。它只連嚕嚕的中轉服務，憑證存在 `~/.config/`，不要顯示、貼到聊天或存進記憶。不要發測試訊息。
+
+## 1. 把錶面放進手錶
+
+使用者已經在手錶上看到嚕嚕時，跳到第 2 段。
+
+1. 問使用者是哪一款手錶，照 [README 的表](README.md#支持的手表)給他那一款的下載連結。表裡沒有就說不支援並停止，不要拿別款的檔案代替。
+2. 問用 Mac 還是 Windows。只有手機時裝不了，請他找一台電腦。
+3. 帶他做：
+   - 完全退出 Garmin Express，選單列或系統匣裡的也要退出。它會占住手錶。
+   - 用能傳資料的 USB 線接上手錶。手錶問 USB 模式時選 MTP。
+   - Windows：在檔案總管的「本機」打開手錶。Mac：系統本身打不開這些手錶，要先裝免費的 [OpenMTP](https://openmtp.ganeshrvel.com/)。
+   - 把下載的檔案放進 `GARMIN/APPS`，拔線。之後在資料夾裡看不到那個檔案是正常的。
+   - 在手錶上把錶面換成嚕嚕（Lulu）。
+4. 使用者說看到嚕嚕了，再往下做。
+
+## 2. 配對
+
+1. 把本 repo 放在固定的私有目錄，hook 會用到這個路徑。第一次連 `github.com` 和中轉服務時可能出現核准卡，先告訴使用者選「這個網站一律允許」。
+2. 告訴使用者：你們在手錶上的對話會經過本專案作者管理的中轉服務並存在那裡，隨時可以要你刪除。他同意才繼續。
+3. 執行 `faces`，確認裡面有 `lulu`。`faces.lulu.paired` 是 true 時，執行 `use lulu` 再執行 `turn`。`active` 是 `lulu` 代表原本的配對還能用，跳過第 4 到 6 步，不要跟使用者要碼。`paired` 是 false，或 `turn` 的 `expired` 裡有 `lulu` 時，做第 4 步。只有 `unavailable` 裡有 `lulu` 時，是服務暫時連不上，晚點再試。
+4. 先問幾點到幾點不要打擾，再問在哪個時區。執行 `settings set`，標準輸入例如 `{"quiet":"23:00-07:00","timezone":"+08:00"}`。
+5. 請使用者把手機放在手錶附近並打開 Garmin Connect，長按時間下方的泡泡。嚕嚕問「要和 Muse 配對嗎？」（Pair with Muse?）時長按「好啊」（Sure），出現手機步驟的卡片時再長按一次，六位碼就會出現。
+6. 使用者一給碼就執行 `pair lulu`，碼只由標準輸入傳入，不要複述或保存。碼 10 分鐘內有效。
+7. 執行 `turn`，確認 `active` 是 `lulu` 才送東西，不是就先執行 `use lulu`。照 `steps` 給第一段心情，再執行一次 `turn`，用 `ask` 送出第一題。安靜時段內不送題目，告訴使用者安靜時段結束後嚕嚕會開口。
+8. 告訴使用者約 1 到 5 分鐘內嚕嚕會說「配對好了！」（Paired with Muse!）。那句只出現幾秒，錯過時看第一題有沒有出現，有就是配對好了。使用者看到其中一樣之前，不要說手錶已經連上。10 分鐘後兩樣都沒有，再請他長按泡泡。手錶給新的碼才重做第 6 步；沒有給碼就等幾分鐘再長按。
+9. 確認有一個每 60 秒執行這類工具 `hook` 指令的 hook。這個 hook 會照顧使用者所有的 Sidepal 錶面，所以只能有一個：已經有就沿用，沒有才建。它只跑指令，有輸出才喚醒你。新建時指示只寫一句：讀這份 `SKILL.md` 的「每輪」並照做。
+
+最後回報：手錶是否已說配對好了、安靜時段、hook 是否建立。只報告確認過的。
+
+{{RULES}}
+
+## 更新
+
+在 checkout 執行 `git pull --ff-only`，重讀這份說明，hook 照舊。錶面有新版時，給使用者新的下載連結，照第 1 段再放一次。配對不變，不用新的碼。
+
+## 刪除
+
+使用者要刪除時，先說明中轉服務上的配對和全部對話會刪掉，不能復原，等他確認。
+
+1. 執行 `faces`。沒有其他配對中的錶面才停掉 hook；有的話留著，它還在照顧其他錶面。
+2. 執行 `python3 -B muse/forget.py yes`（完整路徑）。它印出 Deleted 才算刪掉。
+3. 它會列出你這邊還留著的資料夾。使用者沒有用其他 Sidepal 錶面時，問他要不要一起刪。有用其他錶面時，只刪嚕嚕的那個資料夾。
+4. 請使用者把手錶換成別的錶面，再用 Garmin Express 或手錶移除嚕嚕。

@@ -82,7 +82,8 @@ def signing_key():
     return key
 
 
-def main(device='fr57047mm'):
+def compile_face(device, out):
+    """Compile for one watch into the file out."""
     devices = re.findall(r'product id="(\w+)"', (ROOT/'watchface/manifest.xml').read_text(encoding='utf-8'))
     if device not in devices:
         raise SystemExit(f'Lulu does not support {device}. See the list in README.md.')
@@ -98,13 +99,17 @@ def main(device='fr57047mm'):
     program, key = java(), signing_key()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as stage:  # The compiler leaves files beside its output.
         copytree(ROOT/'watchface', Path(stage)/'watchface')
-        out = Path(plain(stage))/'LULU.PRG'
+        made = Path(plain(stage))/'LULU.PRG'
         done = subprocess.run([program, '-Xms1g', '-Dfile.encoding=UTF-8', '-Dapple.awt.UIElement=true',
                                '-classpath', plain(compiler), 'com.garmin.monkeybrains.Monkeybrains', '-r', '-l', '0',
-                               '-f', str(Path(plain(stage))/'watchface/monkey.jungle'), '-d', device, '-y', plain(key), '-o', str(out)])
-        if done.returncode or not out.is_file():
+                               '-f', str(Path(plain(stage))/'watchface/monkey.jungle'), '-d', device, '-y', plain(key), '-o', str(made)])
+        if done.returncode or not made.is_file():
             raise SystemExit('The watch face was not built. The reason is above.')
-        copy(out, ROOT/'LULU.PRG')
+        copy(made, out)
+
+
+def main(device='fr57047mm'):
+    compile_face(device, ROOT/'LULU.PRG')
     print(f'LULU.PRG is ready for {device}.')
 
 

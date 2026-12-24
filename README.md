@@ -10,48 +10,57 @@
 
 ## 怎么装
 
-整个过程由 AI 带着你做。在 Mac 或 Windows 电脑上打开 Claude Code 或 Codex，贴上这段话：
+把这段话贴给你的 Muse，它会一步步带着你做：
 
 ```text
-请用 Git 下载 https://github.com/atomchung/lulu-muse-garmin ，照里面的 AGENTS.md 一步步带我把噜噜装到 Garmin 手表，并接上我的 Muse。需要我亲手做的事，一次只说一件。
+请用 Git 下载 https://github.com/atomchung/lulu-muse-garmin ，照里面的 SKILL.md 把噜噜装到我的 Garmin 手表，并和你配对。需要我亲手做的事，一次只说一件。
 ```
 
-AI 会部署你自己的中转服务、编译表盘，并检查每一步。这几件事要你亲手做：
+你要亲手做三件事：
 
-1. 登录 Garmin 的 SDK Manager，下载你那款手表的设备文件。
-2. 登录你自己的 Cloudflare 账号并同意授权。
-3. 用 USB 接上手表，把 `LULU.PRG` 放进 `GARMIN/APPS`。
-4. 把 `WristTools.py` 和 `Pair.txt` 交给你的 Muse，再告诉它手表上的六位数字。
+1. 下载你那款手表的文件，用 USB 放进手表的 `GARMIN/APPS`。Mac 要先装免费的 [OpenMTP](https://openmtp.ganeshrvel.com/)，Windows 不用。
+2. 在手表上把表盘换成噜噜。
+3. 长按泡泡，把手表上的六位数字告诉 Muse。
 
-## 需要什么
+需要一台 Mac 或 Windows 电脑、一条能传数据的 USB 线，以及能用 Meta Muse 的地区和账号。没有 Muse 也能装，噜噜会动，但不会说话，还会一直提示配对。
 
-- 一台 Mac 或 Windows 电脑。
-- 能用 Meta Muse 的地区和账号，而且你的 Muse 能执行 Python 3.11 和定时任务。
-- 一个 Cloudflare 账号，免费方案就可以开始。
-- 下面其中一款手表：
+## 支持的手表
 
-| 系列 | 型号 |
+| 手表 | 文件 |
 |---|---|
-| Forerunner | 570 47 mm、965、970 |
-| fēnix、epix | fēnix 8 47／51 mm、8 Pro 47 mm、9 47 mm、9 Pro 47 mm；epix Pro 51 mm |
-| Venu | Venu 3、Venu 4 45 mm |
-| 其他 | MARQ Gen 3、Descent Mk3i 51 mm、D2 Mach 2、D2 Mach 2 Pro、Approach S70 47 mm、Approach S72 47 mm |
+| Forerunner 570 47 mm | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-fr57047mm.prg) |
+| Forerunner 965 | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-fr965.prg) |
+| Forerunner 970 | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-fr970.prg) |
+| fēnix 8 47／51 mm | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-fenix847mm.prg) |
+| fēnix 8 Pro 47 mm | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-fenix8pro47mm.prg) |
+| fēnix 9 47 mm | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-fenix947mm.prg) |
+| fēnix 9 Pro 47 mm | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-fenix9pro47mm.prg) |
+| epix Pro (Gen 2) 51 mm | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-epix2pro51mm.prg) |
+| Venu 3 | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-venu3.prg) |
+| Venu 4 45 mm | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-venu445mm.prg) |
+| MARQ Gen 3 | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-marq3.prg) |
+| Descent Mk3i 51 mm | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-descentmk351mm.prg) |
+| D2 Mach 2 | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-d2mach2.prg) |
+| D2 Mach 2 Pro | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-d2mach2pro.prg) |
+| Approach S70 47 mm | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-approachs7047mm.prg) |
+| Approach S72 47 mm | [下载](https://github.com/atomchung/lulu-muse-garmin/releases/latest/download/LULU-approachs7247mm.prg) |
+
+不在表里的型号请不要装。
 
 ## 目前状态
 
 版本 0.3.5，早期试用。
 
 - 只在 Forerunner 570 47 mm 真表上用过。其他型号能编译，还没在真表上试过。
-- Windows 的脚本、中转服务和配对有自动测试。编译表盘和 USB 传文件还没有人在 Windows 上完整试过。
-- 中转服务和配对在本机测过。部署脚本还没在全新的 Cloudflare 账号上完整跑过。
-- 没有现成的安装文件，因为表盘里要写进你自己的服务地址。
+- 大家共用一个免费的中转服务，容量有限。用的人太多时，消息可能会晚到或收不到。
 
 ## 隐私
 
-- 对话、回答和配对存在你自己的 Cloudflare 数据库，作者看不到。你的 Muse 也会留一份对话记录。两边目前都不会自动删除，不用时照[移除步骤](AGENTS.md#remove)分别删掉。
+- 你和 Muse 在手表上的对话、你的回答和配对，会经过作者管理的 Cloudflare 服务并存在那里。作者技术上看得到，请不要在手表上聊敏感的事。
 - 步数和电量只显示在手表上，不会送出。
-- 手表会送出：你选的答案、消息什么时候显示和收起、你什么时候跟噜噜打招呼、最近看到它在做什么。
-- `LULU.PRG`、`WristTools.py` 和 `Pair.txt` 里有你的服务地址，不要公开。
+- 手表会送出：你选的答案、消息什么时候显示和收起、你有没有长按表示看过、你什么时候跟噜噜打招呼。
+- 对话不会自动删除。想删除时跟 Muse 说「删掉噜噜的全部资料」，中转服务上的配对和对话会一起删掉。Cloudflare 的数据库备份最多再保留 30 天。
+- 不想让对话经过作者的服务，可以[自己架一份](docs/self-host.md)，需要一些开发工具。
 
 ## 授权
 
@@ -67,16 +76,16 @@ Lulu, a capybara, lives on your Garmin watch face and your own Meta Muse does th
 
 Unofficial fan work. Not affiliated with the owner of the character, Garmin or Meta.
 
-**Install.** An AI agent guides you. On a Mac or a Windows PC, open Claude Code or Codex and paste:
+**Install.** Paste this to your Muse. It guides you one step at a time:
 
 ```text
-Clone https://github.com/atomchung/lulu-muse-garmin and follow its AGENTS.md to put Lulu on my Garmin watch and connect my Muse, step by step. When I have to do something myself, ask for one thing at a time.
+Clone https://github.com/atomchung/lulu-muse-garmin and follow its SKILL.md to put Lulu on my Garmin watch and pair it with you. When I have to do something myself, ask for one thing at a time.
 ```
 
-You sign in to Garmin's SDK Manager and to your own Cloudflare account, copy one file to the watch over USB, and give Muse two files and the six digits on the watch.
+You copy one file from the [table above](#支持的手表) into `GARMIN/APPS` over USB, choose Lulu as the watch face, and tell Muse the six digits on the watch. You need a Mac (with the free [OpenMTP](https://openmtp.ganeshrvel.com/)) or a Windows PC.
 
-**Status.** 0.3.5, early. Worn only on a Forerunner 570 47 mm. The other watches in the table above compile and are untested on a wrist. The deploy script has not yet run from start to end on a new Cloudflare account. On Windows, the scripts, the relay and pairing are tested automatically; compiling the face and copying it over USB have not been tried there yet.
+**Status.** 0.3.5, early. Worn only on a Forerunner 570 47 mm. The other watches compile and are untested on a wrist. Everyone shares one free relay with limited capacity, so messages can be late or missing when it is busy.
 
-**Privacy.** Messages and answers are kept in your own Cloudflare database, and your Muse keeps a copy. Neither is deleted by itself; see [Remove](AGENTS.md#remove). Steps and battery never leave the watch.
+**Privacy.** Messages, answers and the pairing pass through and stay on a Cloudflare service run by the author, who could technically read them. Do not talk about sensitive things on the watch. The watch reports your answers, when a message was shown and hidden, whether you held it to mark it read, and when you greeted Lulu. Steps and battery never leave the watch. Ask Muse to delete everything of Lulu's and it is removed from the service; Cloudflare's database backups can keep it up to 30 more days. To keep messages to yourself, [run your own relay](docs/self-host.md).
 
 **License.** Code is [MIT](LICENSE). The character art is not covered and was made without permission from its owner. See [the note on art](docs/art.md).
