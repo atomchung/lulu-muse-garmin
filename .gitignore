@@ -1,0 +1,17 @@
+*.PRG
+.env
+Pair.txt
+*.sqlite*
+__pycache__/
+watchface/source/Config.mc
+node_modules/
+.wrangler/
+*.log
+WristTools.py
+.DS_Store
+private/
+art/source/
+.worktrees/
+LULU-*.json
+*.prg
+*.der

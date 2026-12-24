@@ -1,0 +1,99 @@
+# Install Lulu for the user
+
+You run on the user's Mac. Take them from nothing to Lulu talking on their Garmin watch. Speak the user's language, run the commands yourself, and ask for one thing at a time.
+
+## Rules
+
+- The user signs in, accepts terms and approves access themselves. Never ask for a password, token or key in the chat.
+- Ask before you install software or create anything in their Cloudflare account. Say what it is for.
+- Do not show or publish `LULU.PRG`, `WristTools.py`, `Pair.txt`, `watchface/source/Config.mc` or the signing key.
+- Report only what you checked. A step that failed is not done.
+
+Work in a clone (`git clone https://github.com/atomchung/lulu-muse-garmin`), not a ZIP, so that updates work.
+
+## 1. Check
+
+1. The computer is a Mac. The scripts do not support Windows or Linux: say so and stop.
+2. Ask which watch they have and find it here. If it is not listed, say so and stop.
+
+| Watch | Device name |
+|---|---|
+| Forerunner 570 47 mm / 965 / 970 | `fr57047mm` / `fr965` / `fr970` |
+| fēnix 8 47 or 51 mm / 8 Pro 47 mm | `fenix847mm` / `fenix8pro47mm` |
+| fēnix 9 47 mm / 9 Pro 47 mm | `fenix947mm` / `fenix9pro47mm` |
+| epix Pro (Gen 2) 51 mm | `epix2pro51mm` |
+| Venu 3 / Venu 4 45 mm | `venu3` / `venu445mm` |
+| MARQ Gen 3 / Descent Mk3i 51 mm | `marq3` / `descentmk351mm` |
+| D2 Mach 2 / D2 Mach 2 Pro | `d2mach2` / `d2mach2pro` |
+| Approach S70 47 mm / S72 47 mm | `approachs7047mm` / `approachs7247mm` |
+
+3. They have Meta Muse, and it has a private Linux or macOS environment with Python 3.11 or later and can run a command on a schedule. Have them ask Muse if they are not sure. Without it Lulu still moves and tells the time, but never talks and keeps asking to be paired. Let them decide.
+
+## 2. Tools
+
+Check each one and install only what is missing: Git, Python 3.11 or later, Node.js 22.12 or later with `npm` and `npx`, OpenSSL, Java 17 or later (`brew install openjdk`).
+
+Then Garmin's Connect IQ SDK. The user downloads the SDK Manager from https://developer.garmin.com/connect-iq/sdk/ , signs in, installs the newest SDK and downloads the device they own. Check that `~/Library/Application Support/Garmin/ConnectIQ/Devices/<device name>` exists.
+
+## 3. Relay and watch face
+
+The relay passes messages between the watch and Muse. It is a Worker with a D1 database, both named `lulu-relay`, in the user's own Cloudflare account. The script stops without changes if the account already has a Worker or database with that name. Then ask the user what it is; do not delete or rename it yourself.
+
+```sh
+./cloudflare/Deploy.command <device name>
+```
+
+A browser opens for the Cloudflare sign-in. A new account may first have to confirm its email and choose a `workers.dev` name.
+
+It ends with `LULU.PRG is ready`. These must now exist: `LULU.PRG`, `WristTools.py`, `Pair.txt`. The script is safe to run again and keeps the pairing.
+
+The first build makes a signing key in `~/Library/Application Support/Lulu/developer.der`. Updates need the same key. Tell the user to keep a copy of it.
+
+## 4. Onto the watch
+
+macOS cannot open these watches by itself. The user needs an MTP app such as [OpenMTP](https://openmtp.ganeshrvel.com/).
+
+1. Quit Garmin Express completely, also in the menu bar. It blocks other apps from the watch.
+2. Connect the watch by USB. If the watch asks for a USB mode, choose MTP.
+3. Copy `LULU.PRG` into `GARMIN/APPS`, then disconnect. The watch may hide the file afterwards. That is normal.
+4. On the watch, choose Lulu as the watch face.
+
+Go on when the user says they see Lulu.
+
+## 5. Muse
+
+1. The user gives Muse, in a private chat, the file `WristTools.py` and the whole text of `Pair.txt`.
+2. Muse asks for six digits. The phone stays near the watch, with Garmin Connect open. The user holds the speech bubble below the time, holds "Sure" when Lulu asks about pairing, and holds the card with the phone steps to see the digits. They work for 10 minutes.
+3. The user gives the digits to Muse, not to you.
+4. Within about five minutes Lulu says "Paired with Muse!". Only then is it done.
+
+## When something fails
+
+| What happens | What to do |
+|---|---|
+| `Download the device ...` | The device file is missing. Open the SDK Manager again |
+| `Java is missing` | Install Java and run `./Build.command <device name>` |
+| The relay does not answer after deploying | A new address can take a few minutes. Run the deploy script again |
+| The watch does not show up on the Mac | Garmin Express is still running, or the cable only charges |
+| The code has expired | Hold the bubble on the watch for a new one |
+| Still not paired after 10 minutes | Check that the phone is connected in Garmin Connect, then pair again with a new code |
+
+## Update
+
+```sh
+git pull --ff-only
+./cloudflare/Deploy.command <device name>
+```
+
+`git pull` can stop at `cloudflare/wrangler.toml`, because it holds the id of the user's database. Keep that id. Copy the new `LULU.PRG` to the watch and give Muse the new `WristTools.py` and `Pair.txt`. The pairing stays, so no new digits are needed.
+
+## Remove
+
+Confirm with the user first: this deletes every message and cannot be undone. In `cloudflare/`:
+
+```sh
+npx wrangler delete --name lulu-relay
+npx wrangler d1 delete lulu-relay
+```
+
+Muse keeps its own copy of the messages. The user asks Muse to stop the Lulu hook and to delete the Lulu tool with its pairing and message history. If the same Muse also runs other Sidepal watch faces, it must keep what they share. The user removes the watch face in Garmin Express.

@@ -1,0 +1,2 @@
+// Copy to Config.mc and fill in the relay. Config.mc stays out of Git.
+(:background) const BASE_URL = "https://lulu.invalid";
