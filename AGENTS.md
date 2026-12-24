@@ -82,12 +82,13 @@ Go on when the user says they see Lulu.
 | What happens | What to do |
 |---|---|
 | `Download the device ...` | The device file is missing. Open the SDK Manager again |
+| The database `lulu-relay` already exists | A first run may have stopped halfway. Show the user `node node_modules/wrangler/bin/wrangler.js d1 list` from `cloudflare/`. Only if they confirm that it was made by that run, put its id in `database_id` in `cloudflare/wrangler.toml` and run the script again |
 | `Java is missing` | Install Java, open a new terminal and run `python3 build.py <device name>` |
 | The relay does not answer after deploying | A new address can take a few minutes. Run the deploy script again |
 | The watch does not show up on the computer | Garmin Express is still running, or the cable only charges |
 | Cloudflare asks which account, or says `CLOUDFLARE_ACCOUNT_ID` | The user picks the account. Set that variable to its id and run the script again |
 | Cloudflare asks for a `workers.dev` subdomain | The user opens the link in the message, chooses a name, and you run the script again |
-| `running scripts is disabled` in PowerShell | Run `py deploy.py` itself, not `npm` or `wrangler`. The script does not need the policy changed |
+| `running scripts is disabled` in PowerShell | Run `py deploy.py <device name>` itself, not `npm` or `wrangler`. The script does not need the policy changed |
 | The code has expired | Hold the bubble on the watch for a new one |
 | Still not paired after 10 minutes | Check that the phone is connected in Garmin Connect, then pair again with a new code |
 

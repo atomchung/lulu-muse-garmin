@@ -13,6 +13,7 @@ import sys
 ROOT = Path(__file__).resolve().parent
 PLAIN = dict(encoding='utf-8', newline='\n')  # The same bytes on Windows, or the SHA256 in Pair.txt would be wrong.
 sys.path.insert(0, str(ROOT/'backend'))
+from build import utf8  # noqa: E402
 from wink_muse import FACE  # noqa: E402
 from wrist_core import check_face  # noqa: E402
 from wrist_pack import assemble  # noqa: E402
@@ -41,6 +42,7 @@ def main(address):
 
 
 if __name__ == '__main__':
+    utf8()
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
     main(sys.argv[1])

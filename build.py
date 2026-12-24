@@ -31,6 +31,16 @@ def runs(*command):
         return False
 
 
+def plain(path):
+    """The path for Java. On Windows it cannot read letters from outside the system's language, so use the short name."""
+    if WINDOWS and not str(path).isascii():
+        from ctypes import create_unicode_buffer, windll
+        short = create_unicode_buffer(32768)
+        if windll.kernel32.GetShortPathNameW(str(path), short, len(short)) and short.value.isascii():
+            return short.value
+    return str(path)
+
+
 def java():
     name = 'java.exe' if WINDOWS else 'java'
     places = [Path(os.environ['JAVA_HOME'])/'bin'/name] if os.environ.get('JAVA_HOME') else []
@@ -88,10 +98,10 @@ def main(device='fr57047mm'):
     program, key = java(), signing_key()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as stage:  # The compiler leaves files beside its output.
         copytree(ROOT/'watchface', Path(stage)/'watchface')
-        out = Path(stage)/'LULU.PRG'
+        out = Path(plain(stage))/'LULU.PRG'
         done = subprocess.run([program, '-Xms1g', '-Dfile.encoding=UTF-8', '-Dapple.awt.UIElement=true',
-                               '-classpath', str(compiler), 'com.garmin.monkeybrains.Monkeybrains', '-r', '-l', '0',
-                               '-f', str(Path(stage)/'watchface/monkey.jungle'), '-d', device, '-y', str(key), '-o', str(out)])
+                               '-classpath', plain(compiler), 'com.garmin.monkeybrains.Monkeybrains', '-r', '-l', '0',
+                               '-f', str(Path(plain(stage))/'watchface/monkey.jungle'), '-d', device, '-y', plain(key), '-o', str(out)])
         if done.returncode or not out.is_file():
             raise SystemExit('The watch face was not built. The reason is above.')
         copy(out, ROOT/'LULU.PRG')

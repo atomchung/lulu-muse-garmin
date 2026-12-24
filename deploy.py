@@ -71,12 +71,14 @@ def database():
     if exists:
         raise SystemExit(f'Your Cloudflare account already has a Worker named {NAME}. Nothing was changed. '
                          'Find out what it is first.')
-    if 'does not exist' not in said:
+    if 'This Worker does not exist' not in said:
         raise SystemExit(said+f'\nCould not tell whether a Worker named {NAME} exists. Nothing was changed.')
     ids = set(re.findall(r'[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}', need('d1', 'create', NAME, '--no-update-config')))
     if len(ids) != 1:
         raise SystemExit('Find the database ID above and set database_id in cloudflare/wrangler.toml before retrying.')
-    config.write_text(text.replace(EMPTY, ids.pop()), encoding='utf-8', newline='\n')
+    fresh = config.with_suffix('.new')
+    fresh.write_text(text.replace(EMPTY, ids.pop()), encoding='utf-8', newline='\n')
+    fresh.replace(config)
 
 
 def publish():
