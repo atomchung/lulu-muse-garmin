@@ -10,7 +10,7 @@
 
 ## 怎么装
 
-整个过程由 AI 带着你做。在 Mac 上打开 Claude Code 或 Codex，贴上这段话：
+整个过程由 AI 带着你做。在 Mac 或 Windows 电脑上打开 Claude Code 或 Codex，贴上这段话：
 
 ```text
 请用 Git 下载 https://github.com/atomchung/lulu-muse-garmin ，照里面的 AGENTS.md 一步步带我把噜噜装到 Garmin 手表，并接上我的 Muse。需要我亲手做的事，一次只说一件。
@@ -25,7 +25,7 @@ AI 会部署你自己的中转服务、编译表盘，并检查每一步。这�
 
 ## 需要什么
 
-- 一台 Mac。Windows 还没有做。
+- 一台 Mac 或 Windows 电脑。
 - 能用 Meta Muse 的地区和账号，而且你的 Muse 能执行 Python 3.11 和定时任务。
 - 一个 Cloudflare 账号，免费方案就可以开始。
 - 下面其中一款手表：
@@ -42,6 +42,7 @@ AI 会部署你自己的中转服务、编译表盘，并检查每一步。这�
 版本 0.3.5，早期试用。
 
 - 只在 Forerunner 570 47 mm 真表上用过。其他型号能编译，还没在真表上试过。
+- Windows 的脚本、中转服务和配对有自动测试。编译表盘和 USB 传文件还没有人在 Windows 上完整试过。
 - 中转服务和配对在本机测过。部署脚本还没在全新的 Cloudflare 账号上完整跑过。
 - 没有现成的安装文件，因为表盘里要写进你自己的服务地址。
 
@@ -66,7 +67,7 @@ Lulu, a capybara, lives on your Garmin watch face and your own Meta Muse does th
 
 Unofficial fan work. Not affiliated with the owner of the character, Garmin or Meta.
 
-**Install.** An AI agent guides you. On a Mac, open Claude Code or Codex and paste:
+**Install.** An AI agent guides you. On a Mac or a Windows PC, open Claude Code or Codex and paste:
 
 ```text
 Clone https://github.com/atomchung/lulu-muse-garmin and follow its AGENTS.md to put Lulu on my Garmin watch and connect my Muse, step by step. When I have to do something myself, ask for one thing at a time.
@@ -74,7 +75,7 @@ Clone https://github.com/atomchung/lulu-muse-garmin and follow its AGENTS.md to 
 
 You sign in to Garmin's SDK Manager and to your own Cloudflare account, copy one file to the watch over USB, and give Muse two files and the six digits on the watch.
 
-**Status.** 0.3.5, early. Worn only on a Forerunner 570 47 mm. The other watches in the table above compile and are untested on a wrist. The deploy script has not yet run from start to end on a new Cloudflare account. macOS only.
+**Status.** 0.3.5, early. Worn only on a Forerunner 570 47 mm. The other watches in the table above compile and are untested on a wrist. The deploy script has not yet run from start to end on a new Cloudflare account. On Windows, the scripts, the relay and pairing are tested automatically; compiling the face and copying it over USB have not been tried there yet.
 
 **Privacy.** Messages and answers are kept in your own Cloudflare database, and your Muse keeps a copy. Neither is deleted by itself; see [Remove](AGENTS.md#remove). Steps and battery never leave the watch.
 
