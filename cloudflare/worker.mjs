@@ -150,7 +150,7 @@ async function route(req,env){
  const token=/^Bearer ([\w-]{43})$/i.exec(req.headers.get('authorization')||'')
  const pair=token&&(await one('select id from pairs where '+(watch?'watch':'agent')+'=? and face=?',await hash(token[1]),id))?.id
  if(!pair)fail(401,'unauthorized')
- // The user takes everything back: the pairing and all that was said. Either side may ask, and both have to pair again.
+ // The user takes everything back: the pairing and all that was said. Only the assistant can ask, and both have to pair again.
  if(path==='pair'&&verb==='DELETE'){
   await env.DB.batch([sql('delete from displays where cue in (select id from cues where pair=?)',pair),
    ...['cues','acts','moods','greetings','looks','watches'].map(t=>sql('delete from '+t+' where pair=?',pair)),

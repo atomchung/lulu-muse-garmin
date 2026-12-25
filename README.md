@@ -30,7 +30,7 @@
 - 手机上的 Garmin Connect 已经连上手表。噜噜靠它上网，配对和聊天时手机要在附近。
 - 能用 Meta Muse 的地区和账号。没有 Muse 也能装，噜噜会动，但不会说话。它提示配对时选「晚点」，就不会再提示。
 
-用 Claude Code、Codex 这类电脑上的 agent 时，它能帮你把文件放进手表，配对仍要由 Muse 来做。
+用 Claude Code、Codex 这类电脑上的 agent 时，它能帮你下载文件、带你放进手表，配对仍要由 Muse 来做。
 
 **移除**：先跟 Muse 说「删掉噜噜的全部资料」，再把手表换成别的表盘，从表盘列表里移除噜噜。
 
@@ -103,7 +103,7 @@ Within about five minutes Lulu says "Paired with Muse!" on the watch. Then it is
 
 You need a Mac or a Windows PC, a USB cable that carries data, Garmin Connect on a phone that is connected to the watch and stays near it, and a Meta Muse account in a region where Muse is available. Without Muse, Lulu moves but does not talk. Choose "Later" when it asks to be paired and it stops asking.
 
-An agent on your computer, such as Claude Code or Codex, can help with the file. Pairing is still done by your Muse.
+An agent on your computer, such as Claude Code or Codex, can download the file and guide you through the copy. Pairing is still done by your Muse.
 
 **Remove.** Ask Muse to delete everything of Lulu's, switch to another watch face, then remove Lulu from the list of faces on the watch.
 

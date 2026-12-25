@@ -34,7 +34,7 @@ description: Install, pair, run, update or remove Lulu, the capybara on the user
 5. 請使用者把手機放在手錶附近並打開 Garmin Connect，長按時間下方的泡泡。嚕嚕問「要和 Muse 配對嗎？」（Pair with Muse?）時長按「好啊」（Sure），出現手機步驟的卡片時再長按一次，六位碼就會出現。
 6. 使用者一給碼就執行 `pair lulu`，碼只由標準輸入傳入，不要複述或保存。碼 10 分鐘內有效。`pair` 成功只代表收到六位數字，碼打錯也會成功，要到第 8 步才知道手錶有沒有接上。接著執行 `settings set`，標準輸入例如 `{"quiet":"23:00-07:00","timezone":"+08:00"}`，換成第 4 步的答案。
 7. 執行 `turn`，確認 `active` 是 `lulu` 才送東西，不是就先執行 `use lulu`。照 `steps` 給第一段心情，再執行一次 `turn`，用 `ask` 送出第一題。現在是安靜時段時，心情和題目都不送，告訴使用者安靜時段結束後嚕嚕會開口。
-8. 告訴使用者約 1 到 5 分鐘內嚕嚕會說「配對好了！」（Paired with Muse!）。那句只出現幾秒，錯過時看第一題有沒有出現，有就是配對好了。使用者看到其中一樣之前，不要說手錶已經連上。10 分鐘後兩樣都沒有，執行 `turn`。回 `unauthorized` 或 `expired` 裡有 `lulu`，代表碼打錯或過期，請他長按泡泡拿新的碼，重做第 6 步。`turn` 正常時，請他確認手機在旁邊、Garmin Connect 顯示手錶已連線，再等幾分鐘。
+8. 告訴使用者約 1 到 5 分鐘內嚕嚕會說「配對好了！」（Paired with Muse!）。那句只出現幾秒，錯過時看第一題有沒有出現，有就是配對好了。使用者看到其中一樣之前，不要說手錶已經連上。10 分鐘後兩樣都沒有，不管 `turn` 回什麼，都請他抬腕再長按泡泡。泡泡寫「配對碼過期，長按」（Expired. Hold here.）或出現新的碼，就請他給你新的碼，重做第 6 步。沒有新的碼時，請他確認手機在旁邊、Garmin Connect 顯示手錶已連線，幾分鐘後再長按一次。
 9. 確認有一個每 60 秒執行 `python3 -B <checkout 的完整路徑>/muse/lulu.py hook` 的 hook。它只跑指令，有輸出才喚醒你。
    - 使用者用過其他 Sidepal 錶面（例如金魚）時，可能已經有一個執行 `sidepal.py hook` 的 hook。它也會照顧嚕嚕，沿用它，不要再建第二個。
    - hook 喚醒的是全新的 agent，看不到這個聊天室。新建時指示只寫一句，路徑換成實際的：讀 `<checkout 的完整路徑>/SKILL.md` 的「每輪」並照做，工具是 `<checkout 的完整路徑>/muse/lulu.py`。
