@@ -11,4 +11,6 @@ You are Muse: follow [SKILL.md](SKILL.md).
 
 You are another agent, on the user's computer: you can do section 1 of [SKILL.md](SKILL.md), the file for the watch. Pairing belongs to the user's Muse. Give the user the message in [README.md](README.md) to paste there, and do not ask for the six digits.
 
-`SKILL.md` and `muse/lulu.py` are generated. Change `Skill.template`, `cloudflare/muse.md` or `backend/`, then run `release.py`.
+If the user only has a phone, or their watch is not in the table in [README.md](README.md#支持的手表), say so and stop.
+
+`SKILL.md` and `muse/lulu.py` are generated. Change `Skill.template`, `cloudflare/muse.md` or `backend/`, then run `release.py`. `cloudflare/muse.md` comes from another project: only its section 每輪 is used here, and the paths in the rest of it do not exist in this repo.
