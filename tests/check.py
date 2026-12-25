@@ -125,11 +125,18 @@ def pairing(deploy, root):
             except OSError:
                 time.sleep(1)
         assert json.load(urlopen(base+'/lulu/face.json', timeout=20))['face']['target'] == 'Lulu'
-        assert post(base+'/lulu/v1/muse/link', dict(code='482913'))['agentToken']
+        token = post(base+'/lulu/v1/muse/link', dict(code='482913'))['agentToken']
         assert post(base+'/lulu/v1/muse/watch/pair/poll', dict(code='482913', deviceSecret='v'+secrets.token_hex(16)))['credential']
         try:
             urlopen(base+'/lulu/v1/muse/capabilities', timeout=20)
             raise AssertionError('The relay answered without a credential')
+        except HTTPError as error:
+            assert error.code == 401
+        mine = dict(authorization='Bearer '+token)
+        assert json.load(urlopen(Request(base+'/lulu/v1/muse/pair', headers=mine, method='DELETE'), timeout=20)) == {'deleted': True}
+        try:
+            urlopen(Request(base+'/lulu/v1/muse/capabilities', headers=mine), timeout=20)
+            raise AssertionError('The pairing still works after it was deleted')
         except HTTPError as error:
             assert error.code == 401
     finally:

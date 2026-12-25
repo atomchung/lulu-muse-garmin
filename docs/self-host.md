@@ -30,7 +30,7 @@ Work in a clone (`git clone https://github.com/atomchung/lulu-muse-garmin`), not
 | D2 Mach 2 / D2 Mach 2 Pro | `d2mach2` / `d2mach2pro` |
 | Approach S70 47 mm / S72 47 mm | `approachs7047mm` / `approachs7247mm` |
 
-3. They have Meta Muse, and it has a private Linux or macOS environment with Python 3.11 or later and can run a command on a schedule. Have them ask Muse if they are not sure. Without it Lulu still moves and tells the time, but never talks and keeps asking to be paired. Let them decide.
+3. They have Meta Muse, and it has a private Linux or macOS environment with Python 3.11 or later and can run a command on a schedule. Have them ask Muse if they are not sure. Without it Lulu still moves and tells the time, but never talks, and asks to be paired until they choose "Later". Let them decide.
 
 ## 2. Tools
 
