@@ -1,9 +1,11 @@
-"""Build LULU.PRG for one watch, on a Mac or on Windows.
+"""Build a watch face for one watch, on a Mac or on Windows.
 
-  python3 build.py fr965        on Windows: py build.py fr965
+  python3 build.py fr965              LULU.PRG. On Windows: py build.py fr965
+  python3 build.py fr965 jolly        JOLLY.PRG
 
 Without a name it builds for the Forerunner 570 47 mm. Needs the relay's address, which deploy.py writes.
 """
+import json
 import os
 from pathlib import Path
 import re
@@ -22,6 +24,12 @@ def utf8():
     """Windows reads and writes text in another encoding unless Python is told not to."""
     if not sys.flags.utf8_mode:
         raise SystemExit(subprocess.run([sys.executable, '-X', 'utf8', *sys.argv]).returncode)
+
+
+def faces():
+    """The watch faces of this repository and where each one is. The first gives the tool for Muse its name."""
+    names = json.loads((ROOT/'cloudflare/faces.mjs').read_text(encoding='utf-8').removeprefix('export const faces='))
+    return {name: ROOT/('watchface' if place == 0 else name+'/watchface') for place, name in enumerate(names)}
 
 
 def runs(*command):
@@ -65,9 +73,9 @@ def openssl():
                                              else 'Install it: brew install openssl'))
 
 
-def signing_key():
-    """Your own key. An update has to be signed with the same one, so keep a copy."""
-    key = Path(os.environ.get('SIGNING_KEY') or DATA/'Lulu/developer.der')
+def signing_key(face='lulu'):
+    """Your own key. An update has to be signed with the same one, so keep a copy. One is enough for every face."""
+    key = Path(os.environ.get('SIGNING_KEY_'+face.upper()) or os.environ.get('SIGNING_KEY') or DATA/'Lulu/developer.der')
     if not key.is_file():
         tool = openssl()
         pem = subprocess.run([tool, 'genrsa', '4096'], check=True, capture_output=True).stdout
@@ -82,12 +90,17 @@ def signing_key():
     return key
 
 
-def compile_face(device, out):
+def devices(face):
+    return re.findall(r'product id="(\w+)"', (faces()[face]/'manifest.xml').read_text(encoding='utf-8'))
+
+
+def compile_face(device, out, face='lulu'):
     """Compile for one watch into the file out."""
-    devices = re.findall(r'product id="(\w+)"', (ROOT/'watchface/manifest.xml').read_text(encoding='utf-8'))
-    if device not in devices:
-        raise SystemExit(f'Lulu does not support {device}. See the list in README.md.')
-    if not (ROOT/'watchface/source/Config.mc').is_file():
+    if face not in faces():
+        raise SystemExit(f'There is no {face} here, only '+' and '.join(faces()))
+    if device not in devices(face):
+        raise SystemExit(f'{face.capitalize()} does not support {device}. See the list in README.md.')
+    if not (faces()[face]/'source/Config.mc').is_file():
         raise SystemExit('No relay yet. Run deploy.py first.')
     if not (CIQ/'current-sdk.cfg').is_file():
         raise SystemExit("Install the Connect IQ SDK with Garmin's SDK Manager first.")
@@ -96,10 +109,10 @@ def compile_face(device, out):
     compiler = Path((CIQ/'current-sdk.cfg').read_text(encoding='utf-8').strip())/'bin/monkeybrains.jar'
     if not compiler.is_file():
         raise SystemExit("The Connect IQ SDK is not complete. Install it again with Garmin's SDK Manager.")
-    program, key = java(), signing_key()
+    program, key = java(), signing_key(face)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as stage:  # The compiler leaves files beside its output.
-        copytree(ROOT/'watchface', Path(stage)/'watchface')
-        made = Path(plain(stage))/'LULU.PRG'
+        copytree(faces()[face], Path(stage)/'watchface')
+        made = Path(plain(stage))/'FACE.PRG'
         done = subprocess.run([program, '-Xms1g', '-Dfile.encoding=UTF-8', '-Dapple.awt.UIElement=true',
                                '-classpath', plain(compiler), 'com.garmin.monkeybrains.Monkeybrains', '-r', '-l', '0',
                                '-f', str(Path(plain(stage))/'watchface/monkey.jungle'), '-d', device, '-y', plain(key), '-o', str(made)])
@@ -108,11 +121,11 @@ def compile_face(device, out):
         copy(made, out)
 
 
-def main(device='fr57047mm'):
-    compile_face(device, ROOT/'LULU.PRG')
-    print(f'LULU.PRG is ready for {device}.')
+def main(device='fr57047mm', face='lulu'):
+    compile_face(device, ROOT/f'{face.upper()}.PRG', face)
+    print(f'{face.upper()}.PRG is ready for {device}.')
 
 
 if __name__ == '__main__':
     utf8()
-    main(*sys.argv[1:2])
+    main(*sys.argv[1:3])

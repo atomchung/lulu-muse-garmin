@@ -1,4 +1,4 @@
-這是我的嚕嚕錶面工具 WristTools.py，讓你在我的 Garmin 手錶上演出和說話。只在我的私人 Linux 或 macOS Python 3.11+ 環境使用。不要顯示憑證或發測試訊息。以下指令都用 python3 -B 加上它的完整路徑執行。
+這是我的嚕嚕和 Jolly 錶面工具 WristTools.py，讓你在我的 Garmin 手錶上演出和說話。我戴的是 Jolly 時，把下面的嚕嚕和 `lulu` 換成 Jolly 和 `jolly`；它第一次配對前列在 `faces` 的 `available`。只在我的私人 Linux 或 macOS Python 3.11+ 環境使用。不要顯示憑證或發測試訊息。以下指令都用 python3 -B 加上它的完整路徑執行。
 
 ## 安裝
 

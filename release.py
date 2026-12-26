@@ -2,13 +2,13 @@
 
   python3 release.py https://RELAY [OUTPUT_FOLDER]
 
-Writes muse/lulu.py and SKILL.md. With OUTPUT_FOLDER it also compiles the face for every watch into it. Always sign with
-the same key (SIGNING_KEY), or nobody can update.
+Writes muse/lulu.py and SKILL.md. With OUTPUT_FOLDER it also compiles every face for all of its watches into it. Always
+sign a face with the same key (SIGNING_KEY_LULU, SIGNING_KEY_JOLLY), or nobody can update.
 """
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
-import re
+import os
 import sys
 import tempfile
 
@@ -28,18 +28,20 @@ def main(address, folder=None):
         return
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    devices = re.findall(r'product id="(\w+)"', (ROOT/'watchface/manifest.xml').read_text(encoding='utf-8'))
-    build.signing_key()
+    wanted = [(device, face) for face in build.faces() for device in sorted(build.devices(face))]
+    for face in build.faces():
+        if not os.environ.get('SIGNING_KEY_'+face.upper()):
+            raise SystemExit(f'Set SIGNING_KEY_{face.upper()} to the key that signed the earlier files of this face.')
     with tempfile.TemporaryDirectory(dir=folder) as made, ThreadPoolExecutor(4) as pool:  # All of them, or none.
-        files = [Path(made)/f'LULU-{device}.prg' for device in sorted(devices)]
-        list(pool.map(build.compile_face, sorted(devices), files))
+        files = [Path(made)/f'{face.upper()}-{device}.prg' for device, face in wanted]
+        list(pool.map(build.compile_face, [device for device, _ in wanted], files, [face for _, face in wanted]))
         sums = ''.join(f'{sha256(file.read_bytes()).hexdigest()}  {file.name}\n' for file in files)
-        for old in folder.glob('LULU-*.prg'):
+        for old in [old for face in build.faces() for old in folder.glob(face.upper()+'-*.prg')]:
             old.unlink()
         for file in files:
             file.replace(folder/file.name)
     (folder/'SHA256SUMS.txt').write_text(sums, **configure.PLAIN)
-    print(len(devices), 'watches in', folder)
+    print(len(files), 'files in', folder)
 
 
 if __name__ == '__main__':

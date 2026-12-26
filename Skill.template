@@ -1,21 +1,23 @@
 ---
-name: lulu-muse-garmin
-description: Install, pair, run, update or remove Lulu, the capybara on the user's Garmin watch face that Muse speaks through. Use when the user asks to set up Lulu, gives the six digits shown on the watch, wants to update or delete Lulu, or when the Lulu hook wakes you.
+name: muse-garmin-faces
+description: Install, pair, run, update or remove Jolly or Lulu the capybara, two Garmin watch faces that Muse speaks through. Use when the user asks to set up one of them, gives the six digits shown on the watch, wants to update or delete one, or when the hook of this tool wakes you.
 ---
 
-# 嚕嚕
+# Jolly 和嚕嚕
 
-嚕嚕住在使用者的 Garmin 錶面上，由你（Muse）來演出和說話。用使用者的語言回答。需要使用者親手做的事，一次只說一件。
+Jolly 和水豚嚕嚕是兩款 Garmin 錶面，都由你（Muse）來演出和說話。用使用者的語言回答。需要使用者親手做的事，一次只說一件。
+
+下面以嚕嚕為例。使用者要的是 Jolly 時，把嚕嚕換成 Jolly、指令裡的 `lulu` 換成 `jolly`、下載檔名的 `LULU-` 換成 `JOLLY-`。工具兩款共用，檔名都是 `muse/lulu.py`，不用換。
 
 你要有私人的 Linux 或 macOS 環境、Python 3.11 以上，以及能定時執行指令的 hook。缺一樣就先告訴使用者，不要開始。
 
-工具是這個 checkout 裡的 `muse/lulu.py`，不用安裝套件。以下指令都用 `python3 -B` 加它的完整路徑執行。它只連嚕嚕的中轉服務，憑證存在 `~/.config/`，不要顯示、貼到聊天或存進記憶。不要發測試訊息。
+工具是這個 checkout 裡的 `muse/lulu.py`，不用安裝套件。以下指令都用 `python3 -B` 加它的完整路徑執行。它只連這兩款錶面的中轉服務，憑證存在 `~/.config/`，不要顯示、貼到聊天或存進記憶。不要發測試訊息。
 
 ## 1. 把錶面放進手錶
 
 使用者已經在手錶上看到嚕嚕時，跳到第 2 段。
 
-1. 問使用者是哪一款手錶、尺寸多少，對照 [README 的表](README.md#支持的手表)。表裡沒有就說不支援並停止，不要拿別款的檔案代替。
+1. 使用者沒說要哪一款錶面時先問。再問是哪一款手錶、尺寸多少，對照 [README 的表](README.md#支持的手表)。那款錶面在表裡沒有這支手錶的檔案，就說不支援並停止，不要拿別款的檔案代替。
 2. 問用 Mac 還是 Windows。只有手機時裝不了，請他找一台電腦。確認有電腦才給他那一款的下載連結，請他在那台電腦上下載。
 3. 帶他做：
    - 完全退出 Garmin Express，選單列或系統匣裡的也要退出。它會占住手錶。
@@ -29,7 +31,7 @@ description: Install, pair, run, update or remove Lulu, the capybara on the user
 
 1. 把本 repo 放在固定的私有目錄，hook 會用到這個路徑。第一次連 `github.com` 和中轉服務時可能出現核准卡，先告訴使用者選「這個網站一律允許」。
 2. 告訴使用者：你們在手錶上的對話會經過本專案作者管理的中轉服務並存在那裡，隨時可以要你刪除。他同意才繼續。
-3. 執行 `faces`，確認裡面有 `lulu`。`faces.lulu.paired` 是 true 時，執行 `use lulu` 再執行 `turn`。`active` 是 `lulu` 代表原本的配對還能用，跳過第 4 到 6 步，不要跟使用者要碼。`paired` 是 false、`turn` 回 `not_paired` 或 `unauthorized`，或 `expired` 裡有 `lulu` 時，做第 4 步。`unavailable` 裡有 `lulu` 時，是服務暫時連不上，不論 `active` 是什麼都晚點再試，不要重新配對。
+3. 執行 `faces`，確認裡面有 `lulu`。Jolly 第一次配對前列在 `available`，也算有，直接做第 4 步。`faces.lulu.paired` 是 true 時，執行 `use lulu` 再執行 `turn`。`active` 是 `lulu` 代表原本的配對還能用，跳過第 4 到 6 步，不要跟使用者要碼。`paired` 是 false、`turn` 回 `not_paired` 或 `unauthorized`，或 `expired` 裡有 `lulu` 時，做第 4 步。`unavailable` 裡有 `lulu` 時，是服務暫時連不上，不論 `active` 是什麼都晚點再試，不要重新配對。
 4. 先問幾點到幾點不要打擾，再問在哪個時區，記著答案。`settings set` 要等第 6 步配對後才能執行，之前會回 `not_paired`。
 5. 請使用者把手機放在手錶附近並打開 Garmin Connect，長按時間下方的泡泡，六位碼就會出現。沒有泡泡時長按時間。手錶變暗後再抬腕，會回到同一組碼。
 6. 使用者一給碼就執行 `pair lulu`，碼只由標準輸入傳入，不要複述或保存。碼 10 分鐘內有效。`pair` 成功只代表收到六位數字，碼打錯也會成功，要到第 8 步才知道手錶有沒有接上。接著執行 `settings set`，標準輸入例如 `{"quiet":"23:00-07:00","timezone":"+08:00"}`，換成第 4 步的答案。
@@ -54,6 +56,6 @@ description: Install, pair, run, update or remove Lulu, the capybara on the user
 使用者要刪除時，先說明中轉服務上的配對和全部對話會刪掉，不能復原，等他確認。
 
 1. 執行 `faces`。沒有其他配對中的錶面才停掉 hook 和排程；有的話留著，它還在照顧其他錶面。
-2. 執行 `python3 -B muse/forget.py yes`（完整路徑）。它印出 Deleted 才算刪掉。
+2. 執行 `python3 -B muse/forget.py yes`（完整路徑），Jolly 在後面加 `jolly`。它印出 Deleted 才算刪掉。
 3. 它會列出你這邊還留著的資料夾。使用者沒有用其他 Sidepal 錶面時，問他要不要一起刪。有用其他錶面時，只刪嚕嚕的那個資料夾。`~/workspace/wink/` 裡的 `persona.md`、`preferences.md` 和 `context.md` 也照同樣的規則問。`AGENTS.md` 裡記 `note` 的那一行，沒有其他錶面時一起刪。
 4. 請使用者把手錶換成別的錶面，再從手錶的錶面清單移除嚕嚕。

@@ -1,6 +1,8 @@
 # For AI agents
 
-Two ways to put Lulu on the user's Garmin watch. Use the first unless the user asks to keep every message on their own server.
+This repo has two watch faces: Jolly in `jolly/watchface/` and Lulu in `watchface/`. They share the relay and the tool for Muse.
+
+Two ways to put one on the user's Garmin watch. Use the first unless the user asks to keep every message on their own server.
 
 | Way | Who does it | Guide |
 |---|---|---|
@@ -15,4 +17,4 @@ If the user only has a phone, or their watch is not in the table in [README.md](
 
 `SKILL.md` and `muse/lulu.py` are generated. Change `Skill.template`, `cloudflare/muse.md` or `backend/`, then run `release.py`. `cloudflare/muse.md` comes from another project: only its section 每輪 is used here, and the paths in the rest of it do not exist in this repo.
 
-`watchface/`, `backend/` and in `cloudflare/` the files `worker.mjs`, `schema.sql`, `faces.mjs`, `muse.md` and `core.json` are copies that the maintainer replaces with every update. A change made only here is lost then: say so, and propose it as an issue.
+`watchface/`, `jolly/watchface/`, `backend/` and in `cloudflare/` the files `worker.mjs`, `schema.sql`, `faces.mjs`, `muse.md` and `core.json` are copies that the maintainer replaces with every update. A change made only here is lost then: say so, and propose it as an issue.

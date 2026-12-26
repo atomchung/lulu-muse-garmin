@@ -1,6 +1,7 @@
 """Deploy your own relay to Cloudflare, then build the watch face and the tool for it, on a Mac or on Windows.
 
-  python3 deploy.py fr965       on Windows: py deploy.py fr965
+  python3 deploy.py fr965             with Lulu. On Windows: py deploy.py fr965
+  python3 deploy.py fr965 jolly       with Jolly
 
 Run it again to update. The database, the secret and the pairing stay.
 """
@@ -105,16 +106,16 @@ def healthy(address):
     raise SystemExit('The relay does not answer yet. Wait a few minutes and run this again.')
 
 
-def main(device='fr57047mm'):
+def main(device='fr57047mm', face='lulu'):
     install()
     sign_in()
     database()
     address = publish()
     healthy(address)
     subprocess.run([sys.executable, '-X', 'utf8', '-B', str(ROOT/'configure.py'), address], check=True)
-    build.main(device)
+    build.main(device, face)
 
 
 if __name__ == '__main__':
     build.utf8()
-    main(*sys.argv[1:2])
+    main(*sys.argv[1:3])

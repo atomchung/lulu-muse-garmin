@@ -1,23 +1,23 @@
-# Run Lulu on your own relay
+# Run Lulu or Jolly on your own relay
 
 For a user who wants every message to stay in their own Cloudflare account. This takes developer tools and about an hour. Without that wish, use the ready files: [AGENTS.md](../AGENTS.md).
 
-You run on the user's computer, a Mac or a Windows PC. Take them from nothing to Lulu talking on their Garmin watch. Speak the user's language, run the commands yourself, and ask for one thing at a time.
+You run on the user's computer, a Mac or a Windows PC. Take them from nothing to Lulu or Jolly talking on their Garmin watch. This guide says Lulu. For Jolly, add `jolly` after the device name, as in `python3 deploy.py fr965 jolly`, and read `JOLLY.PRG` and `jolly` where it says `LULU.PRG` and `lulu`. One relay serves both; the names `lulu-relay` and `WristTools.py` stay. Speak the user's language, run the commands yourself, and ask for one thing at a time.
 
 ## Rules
 
 - The user signs in, accepts terms and approves access themselves. Never ask for a password, token or key in the chat.
 - Ask before you install software or create anything in their Cloudflare account. Say what it is for.
-- Do not show or publish `LULU.PRG`, `WristTools.py`, `Pair.txt`, `watchface/source/Config.mc` or the signing key.
+- Do not show or publish `LULU.PRG`, `JOLLY.PRG`, `WristTools.py`, `Pair.txt`, any `Config.mc` or the signing key.
 - On Windows, tell the user before you start that this path has not been tried from start to end with a real watch.
 - Report only what you checked. A step that failed is not done.
 
-Work in a clone (`git clone https://github.com/atomchung/lulu-muse-garmin`), not a ZIP, so that updates work.
+Work in a clone (`git clone https://github.com/atomchung/muse-garmin-faces`), not a ZIP, so that updates work.
 
 ## 1. Check
 
 1. The computer runs macOS or Windows. Garmin's SDK Manager and the scripts are not set up for Linux here: say so and stop. On Windows, use `py` where this guide says `python3`.
-2. Ask which watch they have and find it here. If it is not listed, say so and stop.
+2. Ask which watch they have and find it here. Jolly also runs on every other watch in the table of [README.md](../README.md#支持的手表); its device name is the last part of the file name there. If the watch is in neither, say so and stop.
 
 | Watch | Device name |
 |---|---|

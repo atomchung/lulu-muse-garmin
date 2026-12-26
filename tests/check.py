@@ -56,7 +56,7 @@ def deploying(deploy, build, root):
             assert len(send) > 40
         return answers.get(args[:2], (True, ''))
     deploy.wrangler, deploy.install, deploy.healthy = pretend, lambda: None, lambda address: None
-    main, build.main = build.main, built.append
+    main, build.main = build.main, lambda *asked: built.append(asked)
     good = {('whoami',): (True, 'You are logged in'), ('deployments', 'list'): (False, 'This Worker does not exist on your account.'),
             ('d1', 'create'): (True, 'database_id = "11111111-2222-3333-4444-555555555555"'),
             ('deploy',): (True, 'https://lulu-relay.someone.workers.dev'), ('secret', 'list'): (True, '[]')}
@@ -70,10 +70,11 @@ def deploying(deploy, build, root):
 
     answers.update(good)
     deploy.main('fr965')
-    assert built == ['fr965'] and b'11111111-2222' in config.read_bytes() and ('secret', 'put') in calls
+    assert built == [('fr965', 'lulu')] and b'11111111-2222' in config.read_bytes() and ('secret', 'put') in calls
     calls.clear()
     answers[('secret', 'list')] = (True, '[{"name":"PAIRING_SECRET"}]')
-    deploy.main('fr965')
+    deploy.main('fr965', 'jolly')
+    assert built[1:] == [('fr965', 'jolly')]
     assert not {('secret', 'put'), ('d1', 'create')} & set(calls)
     answers[('secret', 'list')] = (False, 'fetch failed')
     stops(lambda: deploy.main('fr965'), 'Stopped at')
@@ -83,13 +84,16 @@ def deploying(deploy, build, root):
 
     tool, letter = (root/'WristTools.py').read_bytes(), (root/'Pair.txt').read_text(encoding='utf-8')
     assert sha256(tool).hexdigest() in letter and b'\r' not in tool
-    assert 'lulu-relay.someone.workers.dev/lulu' in (root/'watchface/source/Config.mc').read_text(encoding='utf-8')
+    for face, folder in build.faces().items():
+        assert f'lulu-relay.someone.workers.dev/{face}"' in (folder/'source/Config.mc').read_text(encoding='utf-8')
 
 
 def building(build, root):
     """The build, up to the compiler."""
     ciq, sdk = build.CIQ, root.parent/'SDK 測試'
     stops(lambda: build.main('nokia3310'), 'does not support')
+    stops(lambda: build.main('fr265s'), 'Lulu does not support')
+    stops(lambda: build.main('fr965', 'sidepal'), 'There is no sidepal')
     stops(lambda: build.main('fr965'), 'Install the Connect IQ SDK')
     (sdk/'bin').mkdir(parents=True)
     ciq.mkdir(parents=True)
@@ -106,6 +110,9 @@ def building(build, root):
     assert (root/'LULU.PRG').read_text() == 'built'
     key = (build.DATA/'Lulu/developer.der').read_bytes()
     build.main('fr965')
+    (ciq/'Devices/fr265s').mkdir()
+    build.main('fr265s', 'jolly')
+    assert (root/'JOLLY.PRG').read_text() == 'built'
     assert key == (build.DATA/'Lulu/developer.der').read_bytes(), 'The signing key changed'
 
 
@@ -125,7 +132,9 @@ def pairing(deploy, root):
                 break
             except OSError:
                 time.sleep(1)
-        assert json.load(urlopen(base+'/lulu/face.json', timeout=20))['face']['target'] == 'Lulu'
+        for name in ('Lulu', 'Jolly'):
+            assert json.load(urlopen(f'{base}/{name.lower()}/face.json', timeout=20))['face']['target'] == name
+        assert 'jolly' in urlopen(base+'/faces.json', timeout=20).read().decode()  # How the tool finds the other one.
         token = post(base+'/lulu/v1/muse/link', dict(code='482913'))['agentToken']
         assert post(base+'/lulu/v1/muse/watch/pair/poll', dict(code='482913', deviceSecret='v'+secrets.token_hex(16)))['credential']
         try:

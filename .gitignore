@@ -3,7 +3,7 @@
 Pair.txt
 *.sqlite*
 __pycache__/
-watchface/source/Config.mc
+Config.mc
 node_modules/
 .wrangler/
 *.log
