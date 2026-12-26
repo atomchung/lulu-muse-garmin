@@ -99,8 +99,9 @@ def building(build, root):
     source = sdk/'com/garmin/monkeybrains/Monkeybrains.java'
     source.parent.mkdir(parents=True)
     source.write_text(FAKE)
-    subprocess.run([which('javac'), '-d', 'classes', str(source.relative_to(sdk))], cwd=sdk, check=True)
-    subprocess.run([which('jar'), 'cf', 'bin/monkeybrains.jar', '-C', 'classes', '.'], cwd=sdk, check=True)
+    jdk = str(Path(build.java()).parent)  # A Mac without a JDK in its path still has a javac there that does nothing.
+    subprocess.run([which('javac', path=jdk) or which('javac'), '-d', 'classes', str(source.relative_to(sdk))], cwd=sdk, check=True)
+    subprocess.run([which('jar', path=jdk) or which('jar'), 'cf', 'bin/monkeybrains.jar', '-C', 'classes', '.'], cwd=sdk, check=True)
     build.main('fr965')
     assert (root/'LULU.PRG').read_text() == 'built'
     key = (build.DATA/'Lulu/developer.der').read_bytes()
