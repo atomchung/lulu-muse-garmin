@@ -1,5 +1,5 @@
 <iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
-  <iq:application id="83ff148bd48349cfa83426ec10250f70" type="watchface" name="@Strings.AppName" entry="LuluApp" launcherIcon="@Drawables.Icon" minApiLevel="5.1.0" version="0.3.5">
+  <iq:application id="83ff148bd48349cfa83426ec10250f70" type="watchface" name="@Strings.AppName" entry="LuluApp" launcherIcon="@Drawables.Icon" minApiLevel="5.1.0" version="0.4.0">
     <iq:products>
       <iq:product id="fr57047mm"/>
       <iq:product id="fr965"/>

@@ -3,10 +3,6 @@
   <string id="Days">日一二三四五六</string>
   <string id="Stamp">$2$/$3$ 周$1$</string>
   <string id="FoundMe">配对好了！</string>
-  <string id="AskPair">要和 Muse 配对吗？</string>
-  <string id="Sure">好啊</string>
-  <string id="Later">晚点</string>
-  <string id="LaterReply">好，想配对就长按时间。</string>
   <string id="NotYet">还没好，再等一下</string>
   <string id="SyncPaused">同步已暂停</string>
   <string id="Linked">已连上</string>
@@ -17,14 +13,10 @@
   <string id="Hey">嘿，长按配对 Muse</string>
   <string id="StillHere">我还在，长按配对</string>
   <string id="GiveCode">把配对码告诉 Muse</string>
-  <string id="GuideTitle">先用手机开始</string>
-  <string id="GuideHold">Muse 要码时，长按</string>
-  <string id="Ready">Muse 要码时，长按</string>
+  <string id="OpenPage">用手机打开</string>
   <string id="Checking">正在问 Muse</string>
   <string id="HoldReply">长按回应</string>
   <string id="HoldNext">长按翻页</string>
   <string id="HoldClose">长按关闭</string>
-  <string id="Guide1">1. 打开 Muse</string>
-  <string id="Guide2">2. 贴上安装说明</string>
-  <string id="Guide3">3. 等 Muse 问配对码</string>
+  <string id="First">第一次？先打开 Muse</string>
 </strings>

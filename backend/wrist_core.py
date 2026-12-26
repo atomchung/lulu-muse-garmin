@@ -9,7 +9,7 @@ WRITE = ('act', 'say', 'ask')
 # Everything the goldfish can do, by name. Moods, messages, long presses and the watch's own behaviour
 # share these lists, whoever is in charge of the fish.
 EXPRESSIONS = ('grumpy', 'surprised', 'smile', 'wink', 'laugh', 'sleepy', 'eyeroll', 'deadpan',
-               'raise_brow', 'suppress_laugh', 'resigned', 'blank')
+               'raise_brow', 'suppress_laugh', 'resigned', 'blank', 'melt', 'play_dead', 'peek_dead')
 ACTIONS = dict(
     idle='Swims around the lower half.',
     dash='Swims quick laps.',
@@ -24,18 +24,40 @@ ACTIONS = dict(
 # Background, fish colour and accessory in one name.
 LOOKS = dict(
     day='Plain sea in daylight. The user has just got up, or you want to end an earlier look.',
-    night='Night sea and a nightcap. The user says they are going to bed or taking a nap. Suits sleepy.',
+    eve='Evening sea at sunset. The user winds down after the day, or tells you about a sunset or a walk home.',
+    night='Night sea. The user says they are going to bed or taking a nap. Suits sleepy.',
     pool='Swimming pool, a yellow fish in a swim ring and sunglasses. The user is off or happy: work is done, a deadline is met, a weekend, a holiday, good news, after a workout they told you about.',
     vinyl='Spinning record, a cream fish with headphones. The user is busy concentrating, racing a deadline, listening to music or wants to be left alone. Suits deadpan, raise_brow, suppress_laugh or resigned. Not for anger.',
 )
 # What the watch wears from each hour of the day while Muse has not chosen a look.
-LOOK_HOURS = ((6, 'day'), (14, 'vinyl'), (18, 'pool'), (21, 'night'))
+LOOK_HOURS = ((6, 'day'), (17, 'eve'), (19, 'night'))
+# What drifts past by itself while the screen is lit. The watch names what it showed today.
+SIGHTS = dict(whale='A whale glided past far behind; the character hid on the sea floor.',
+              school='A school of small fish came through; the character swam along.',
+              crab='A crab walked in, showed its claws and left; the character kept its distance.',
+              jelly='A jellyfish rose and sank; the character watched it.',
+              bottle='A message in a bottle drifted past; the character pushed it with its nose.')
 # A watch reports its level with every sync. Raise it, here and in Sync.mc, when a face learns a name.
-LEVEL = 1
-SINCE = dict(dash=1, nuzzle=1, feed=1, day=1, night=1, pool=1, vinyl=1, more=1, hold=1)
+LEVEL = 2
+SINCE = dict(dash=1, nuzzle=1, feed=1, day=1, night=1, pool=1, vinyl=1, more=1, hold=1,
+             melt=2, play_dead=2, peek_dead=2, eve=2)
 
 
 REACTIONS = ('greet', 'tease', 'celebrate', 'relax', 'leave')
+# Ready-made moods by face: what the user sees, the poses in turn, and the answers to long presses in turn. Muse picks a
+# new one when the first pose is over; the ones after it play on while Muse sleeps. Only the tool knows them. The watch
+# and the relay get the names they stand for, so a new one needs neither a new face nor a new relay.
+VIBES = {'wink-main': dict(
+    playing_dead=('Floats belly up and hopes the user falls for it.', 'rest/play_dead rest/peek_dead idle/deadpan', 'rest/peek_dead rest/play_dead play/laugh'),
+    sulking=('Backs off in a huff and wants to be coaxed.', 'retreat/grumpy approach/raise_brow rest/resigned', 'retreat/eyeroll idle/deadpan nuzzle/resigned'),
+    teasing=('Comes up close and holds back a laugh.', 'approach/suppress_laugh play/wink idle/smile', 'seek/wink play/laugh retreat/raise_brow'),
+    peeking=('Presses up to the glass and jumps back when noticed.', 'approach/raise_brow retreat/surprised idle/smile', 'retreat/surprised approach/wink seek/smile'),
+    cheering=('Spins around, happy for the user.', 'play/laugh idle/smile rest/sleepy', 'dash/laugh play/smile nuzzle/wink'),
+    chilling=('Drifts about with nothing to do.', 'idle/smile rest/melt rest/sleepy', 'seek/smile rest/melt play/wink'),
+    focused=('Keeps the user company without a word.', 'idle/deadpan rest/blank idle/smile', 'approach/wink rest/blank seek/smile'),
+    dozing=('Sinks low and nods off.', 'rest/sleepy', 'idle/sleepy approach/resigned rest/melt'),
+    curious=('Follows bubbles and whatever drifts by.', 'seek/surprised approach/raise_brow rest/sleepy', 'approach/raise_brow dash/laugh seek/smile'))}
+VIBE_LASTS, VIBE_POSE = 21600, 5400  # All poses together, and each but the last.
 COMMON_LIMITS = dict(text=20, choice=3, count=2)  # What every face has room for.
 
 # One face, as plain data. A new face puts its own in the client module as FACE; see docs/new-face.md.
@@ -44,7 +66,7 @@ WINK = dict(
     target='Wink', ref='wink-main', label='金魚', moods=True, device='fr57047mm',
     text=24, choice=5, textWidthPx=300, choiceWidthPx=88,  # Tool policy, not pixel guarantees.
     replies=True, more=RELAY_LIMITS['more'], hold=HOLD_LIMIT,
-    expressions=EXPRESSIONS, actions=ACTIONS, looks=LOOKS, lookHours=LOOK_HOURS, since=SINCE,
+    expressions=EXPRESSIONS, actions=ACTIONS, looks=LOOKS, lookHours=LOOK_HOURS, sights=SIGHTS, since=SINCE,
     gestures=dict(
         greet=dict(action='approach', expression='smile'),
         tease=dict(action='seek', expression='suppress_laugh'),
@@ -66,8 +88,9 @@ def check_face(face):
                 and re.fullmatch('[a-z][a-z0-9-]{0,40}-main', face['ref'])
                 and all(type(face[k]) is int and COMMON_LIMITS[k] <= face[k] <= RELAY_LIMITS[k] for k in ('text', 'choice'))
                 and face.get('more', 0) in (0, RELAY_LIMITS['more']) and 0 <= face.get('hold', 0) <= HOLD_LIMIT
-                and actions and names(actions) and names(expressions) and names(face.get('looks', ()))
-                and all(isinstance(t, str) and t for d in (actions, face.get('looks', {})) for t in d.values())
+                and actions and names(actions) and names(expressions)
+                and all(names(face.get(k, ())) for k in ('looks', 'sights'))
+                and all(isinstance(t, str) and t for d in (actions, *(face.get(k, {}) for k in ('looks', 'sights'))) for t in d.values())
                 and (not expressions or 'deadpan' in expressions and set(expressions) <= set(EXPRESSIONS))
                 and set(face['gestures']) == set(REACTIONS)
                 and len({(g['action'], g.get('expression')) for g in face['gestures'].values()}) == len(REACTIONS)
@@ -111,14 +134,31 @@ def abilities(level, face=WINK):
 
     def limit(name):
         return face.get(name, 0) if known((name,)) else 0
-    actions, looks = face.get('actions', {}), face.get('looks', {})
-    return dict(expressions=known(face.get('expressions', ())), actions={k: actions[k] for k in known(actions)},
-                looks={k: looks[k] for k in known(looks)}, more=limit('more'), hold=limit('hold'))
+    def told(name):
+        return {k: face.get(name, {})[k] for k in known(face.get(name, {}))}
+    return dict(expressions=known(face.get('expressions', ())), actions=told('actions'), looks=told('looks'),
+                more=limit('more'), hold=limit('hold'))
+
+
+def vibes(can, face=WINK):
+    """The ready-made moods this watch can draw, each as its stages and hold. can comes from abilities."""
+    def pose(text):
+        action, expression = text.split('/')
+        return dict(action=action, expression=expression) if action in can['actions'] and expression in can['expressions'] else None
+    ready = {}
+    for name, (_, own, held) in VIBES.get(face['ref'], {}).items():
+        hold = [p for p in map(pose, held.split()) if p][:can['hold']]
+        first, *rest = own.split()
+        if pose(first):  # Without it, the mood is another one.
+            stages = [dict(p, duration=VIBE_POSE) for p in map(pose, (first, *rest)) if p]
+            stages[-1]['duration'] = VIBE_LASTS-VIBE_POSE*(len(stages)-1)
+            ready[name] = dict(stages=stages, **({'hold': hold} if hold else {}))
+    return ready
 
 
 def unsupported(can, fields):
     """The first thing in a write that this watch cannot show: its field and what is allowed instead."""
-    for part in (fields, *fields.get('stages', ()), *fields.get('hold', ())):
+    for part in (fields, *fields.get('stages', ()), *fields.get('hold', ()), *fields.get('later', ())):
         for field in ('expression', 'action', 'look'):
             if field in part and (not isinstance(part[field], str) or part[field] not in can[field+'s']):
                 return field, list(can[field+'s'])
@@ -128,6 +168,14 @@ def unsupported(can, fields):
     return None
 
 
+SEALED_LIMIT = 4000
+
+
+def is_sealed(text):
+    """Whether these are words that wrist_seal.py has encrypted for the watch."""
+    return isinstance(text, str) and re.fullmatch(r's1\.[A-Za-z0-9+/]{120,'+str(SEALED_LIMIT-8)+'}={0,2}', text) is not None
+
+
 def dialogue(fields, limits, reply_limit=0, op=None):
     """Return only dialogue fields. Choice order also indexes optional local lines."""
     def valid(value, maximum):
@@ -135,6 +183,10 @@ def dialogue(fields, limits, reply_limit=0, op=None):
                 and value.strip() == value and value.isprintable())
 
     message = {k: fields[k] for k in ('text', 'more', 'choices', 'replies', 'reactions') if k in fields}
+    if is_sealed(message.get('text')):  # Only the tool and the watch can read it, so the tool has checked the words.
+        if message.keys() & {'more', 'replies'} or message.get('choices', ['1', '2']) != ['1', '2']:
+            raise ValueError('invalid_sealed')
+        limits, reply_limit = dict(limits, text=SEALED_LIMIT, choice=1), reply_limit or 1
     if 'choices' in message and 'text' not in message:
         raise ValueError('question_requires_text')
     if 'text' in message or op in ('say', 'ask'):
@@ -165,14 +217,28 @@ def dialogue(fields, limits, reply_limit=0, op=None):
     return message
 
 
+# The assistant's computer goes to sleep a few minutes after its last use, and the hook sleeps with it. On a day when nobody
+# opens the chat, only the schedule wakes it, every five hours. So whatever it sends also covers the time until then, and
+# whatever it says while awake comes before what it wrote ahead.
 CHECK_GAP = 900          # Outside quiet hours the assistant looks at the watch this often.
-MOOD_MARGIN = 600        # The hook wakes the assistant for a mood that ends within this many seconds.
-MOOD_AHEAD = CHECK_GAP + MOOD_MARGIN  # Once awake it replaces one that ends before the next look, which saves a wake-up.
-MOOD_MINIMUM = 5400      # A required mood must last at least this long: longer than MOOD_AHEAD, or it is due again at once.
+MOOD_MARGIN = 600        # The hook wakes the assistant for a mood that is due within this many seconds.
+MOOD_AHEAD = CHECK_GAP + MOOD_MARGIN  # Once awake it replaces one that is due before the next look, which saves a wake-up.
+MOOD_FRESH = 5400        # An assistant that is awake replaces a mood of this age. Longer than MOOD_AHEAD, or it is due again at once.
+MOOD_MINIMUM = 19800     # A required mood lasts until the schedule's next turn. What comes after MOOD_FRESH plays only while the assistant sleeps.
 MESSAGE_GAP = 1800       # It speaks again this long after a message that is no longer waiting.
+NEWS_SETTLED = 120       # It goes on from something it noted this long afterwards, so that several notes make one message.
+LATER_LIMIT = 4          # Lines that one message may carry for the time when the assistant sleeps.
+LATER_FIRST = MESSAGE_GAP + CHECK_GAP  # None goes out earlier. An assistant that is awake has spoken by then.
+LATER_STEP = MESSAGE_GAP  # The least time between two of them.
+LATER_LAST = 21600
+LATER_PLAN = (3600, 7200, 11400, 16200)  # When they come, unless the assistant picks other times.
+LATER_KEPT = 3600        # One that finds no watch within this time is dropped. On the watch it waits as long as any message.
+GREETING_KEPT = 86400    # A long press waits this long for an answer.
+ANSWER_KEPT = 86400      # The watch offers a question only until it runs out, but may be offline when the user answers.
+AWAY = 2700              # A watch that has not fetched for this long is off, so nothing new is made for it.
 
 
-SPOKEN = ('message', 'reply')
+SPOKEN = ('message', 'reply', 'news')
 
 
 def waiting(state):
@@ -182,27 +248,33 @@ def waiting(state):
 
 
 def message_due(state):
-    """What the character has to say now: 'reply' once the user picked an option, 'message' when no message
-    waits to be seen and the last one is MESSAGE_GAP old, or None. Only a relay where a new message
-    replaces the open one reports lastMessage."""
+    """What the character has to say now: 'reply' once the user picked an option, 'news' when the assistant noted
+    something after its last message, 'message' when no message waits to be seen and the last one is MESSAGE_GAP old,
+    or None. A line written ahead does not count as speaking. Only a relay where a new message replaces the open
+    one reports lastMessage. notes: when the assistant noted something."""
     now, last, answered = (state.get(k) for k in ('now', 'lastMessage', 'lastAnsweredAt'))
     if 'lastMessage' not in state or type(now) is not int:
         return None
     if type(answered) is int and (last is None or answered > last['at']):
         return 'reply'
+    news = [at for at in state.get('notes', ()) if last is None or at >= last['at']]
+    if news and now - min(news) >= NEWS_SETTLED:  # The first one counts, or a long chat would put it off for good.
+        return 'news'
+    if last and last.get('prepared'):
+        return 'message'
     if waiting(state):
         return None
     return 'message' if last is None or now - last['at'] >= MESSAGE_GAP else None
 
 
 def required_action(state, performance=None, margin=MOOD_MARGIN):
-    """What the character needs now: 'mood', 'reply', 'message' or None. A mood travels beside messages, so an
-    open question does not block it."""
+    """What the character needs now: 'mood', one of SPOKEN or None. A mood travels beside messages, so an
+    open question does not block it. It is due when it ends or reaches MOOD_FRESH."""
     now = state.get('now')
     if not isinstance(state.get('busy'), bool) or type(now) is not int:
         return None
-    ends = performance.get('expiresAt') if isinstance(performance, dict) else None
-    if type(ends) is not int or ends - now <= margin:
+    ends, began = (performance.get(k) if isinstance(performance, dict) else None for k in ('expiresAt', 'startedAt'))
+    if type(ends) is not int or min(ends, began + MOOD_FRESH if type(began) is int else ends) - now <= margin:
         return 'mood'
     return message_due(state)
 
@@ -313,8 +385,35 @@ def check_hold(hold, face=WINK):
         raise ValueError('hold takes 1 to {} items, each with only {}'.format(HOLD_LIMIT, ' and '.join(sorted(pair_keys(face)))))
 
 
+def check_later(later, limits, reply_limit=0, face=WINK):
+    """Lines for the time when the assistant sleeps. Each says how many seconds after the message it comes, and is
+    otherwise a say or an ask without a longer note."""
+    allowed = {'after', 'text', 'choices', 'replies', 'reactions'} | pair_keys(face)
+    earliest = LATER_FIRST
+    if not isinstance(later, list) or not 1 <= len(later) <= LATER_LIMIT:
+        raise ValueError('invalid_later')
+    for line in later:
+        if (not isinstance(line, dict) or set(line) - allowed or type(line.get('after')) is not int
+                or not earliest <= line['after'] <= LATER_LAST):
+            raise ValueError('invalid_later')
+        dialogue(line, limits, reply_limit, 'ask' if 'choices' in line else 'say')
+        earliest = line['after'] + LATER_STEP
+
+
+def prepared_line(later, written, ended, seen, now):
+    """Which line of `later` the watch gets now, as an index, or None. written: when their message came in. ended:
+    when that message was over, or the user's latest answer if that came after it. seen: the watch's previous call."""
+    due = [n for n, line in enumerate(later) if written + line['after'] <= now]
+    if (not due or now >= written + later[due[-1]]['after'] + LATER_KEPT
+            or any(now > written + line['after'] - CHECK_GAP for line in later[due[-1]+1:])  # The next one is close.
+            or now < ended + CHECK_GAP   # An assistant that is awake is about to speak for itself.
+            or now - seen >= AWAY):      # It learns only from this call that the watch is back.
+        return None
+    return due[-1]
+
+
 def greeting_offer(state, results):
-    """Offer a single ordinary act/say/ask per explicit, still-current greeting."""
+    """Offer a single ordinary act/say/ask per explicit, still-current greeting. Results come first."""
     if next_step(state, results) != 'ready' or state.get('greetingHandled'):
         return None
     intent = state.get('intent')
@@ -324,6 +423,24 @@ def greeting_offer(state, results):
     now, expiry = state.get('now'), intent.get('expiresAt')
     revision, when = intent.get('revision'), value.get('occurredAt')
     if (value.get('intent') != 'greet' or any(type(n) is not int for n in (now, expiry, revision, when))
-            or revision < 1 or not now - 3600 < when <= now + 60 or now >= expiry):
+            or revision < 1 or not now - GREETING_KEPT < when <= now + 60 or now >= expiry):
         return None
-    return dict(requestId='greet-'+str(revision), occurredAt=when, expiresAt=expiry)
+    return dict(requestId='greet-'+str(revision), occurredAt=when, minutesAgo=max(0, now - when)//60, expiresAt=expiry)
+
+
+PLAYED = ('pokes', 'feeds', 'calls')  # Holds on the character, food dropped in, holds on the water. Today, by the watch's own day.
+
+
+def read_visit(query, face, now):
+    """What a watch says when it calls: where its wearer last saw the character, and what they did with it
+    today. query: its parameters as plain text. Each is None when it says nothing or
+    names what the face does not have, which is no reason to hold back a message. Counts and names only: nothing here
+    comes from a sensor, and no face may add such a thing."""
+    def when(key):
+        return min(int(query[key]), now) if re.fullmatch('[0-9]{1,10}', query.get(key, '')) else None
+    at = when('lookAt')
+    told = dict(look=dict(name=query['look'], at=at) if query.get('look') in face.get('looks', {}) and at is not None else None)
+    counts, at = re.fullmatch(r'([0-9]{1,4})\.([0-9]{1,4})\.([0-9]{1,4})', query.get('played', '')), when('playedAt')
+    saw = [name for name in face.get('sights', {}) if name in query.get('saw', '').split('.')]
+    told['played'] = dict(zip(PLAYED, map(int, counts.groups())), saw=saw, at=at) if counts and at is not None else None
+    return told

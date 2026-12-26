@@ -67,7 +67,7 @@ function actionIndex(name){
 class LuluFace extends WristController {
     function initialize(){
         WristController.initialize();lit=false;
-        // Compatible next poses in wakePaths order. Wrist Core owns recency and cooldowns.
+        // Compatible next poses in wakePaths order. LuluWake owns recency and cooldowns.
         wakePicker.continueWith([
         [1,8,10,12,21,22],
         [2,5,6,13,21],
@@ -125,7 +125,7 @@ class LuluFace extends WristController {
         play(next);
     }
     function onChosen(index){
-        var g=cue["intro"]!=null?null:selectedGesture();
+        var g=selectedGesture();
         if(g==null){seated(index==0?leanA:leanB,3);return;}
         var moves={"greet"=>6,"tease"=>4,"celebrate"=>3,"relax"=>SIT,"leave"=>0};
         play(moves[g]);
@@ -374,7 +374,7 @@ class LuluFace extends WristController {
         Rez.Drawables.Fresh202,
         Rez.Drawables.Fresh203
     ];
-    var wakePicker=new WristWake();
+    var wakePicker=new LuluWake();
     var silhouettes=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24];
     var cooldowns=[0,0,90,0,1800,180,0,0,0,0,300,0,45,60,150,60,45,300,160,75,60,90,100,120,180];
     var wakePaths=[
@@ -483,14 +483,14 @@ class LuluFace extends WristController {
         return sitBack;
     }
     function inSeat(n){return n==0 || n==1 || n==3 || n==11 || n==12 || n==20 || n==21 || n==22;}
-    function occupied(){return linking || guiding || cue!=null || words!=null || opened || hasMore();}
+    function occupied(){return linking || cue!=null || words!=null || opened || hasMore();}
     function wakeAnimation(){
         variant=wakePicker.choose(silhouettes,cooldowns,Time.now().value(),
-            linking || guiding || cue!=null || readKey("inbox")!=null || words!=null);
+            linking || cue!=null || readKey("inbox")!=null || words!=null);
         if(variant<0){returnToLife=true;seated(pause,0);return;}
         seated(wakePaths[variant],9);
     }
-    // Use the same Wrist Core history for an uninterrupted look and a new raise.
+    // Use the same history for an uninterrupted look and a new raise.
     function nextBeat(){
         if(occupied()){stage=11;arm(1800);return;}
         var prior=variant;
@@ -559,7 +559,7 @@ class LuluFace extends WristController {
     // there is something to read waits for its turn.
     var playedPlan=null,played=-1;
     function playMood(seconds){
-        if(cue!=null || linking || guiding || performance==null || !performance.active(seconds)){return;}
+        if(cue!=null || linking || performance==null || !performance.active(seconds)){return;}
         var action=actionIndex(performance.action);
         var plan=performance.plan["startedAt"];
         if(plan==null){plan=performance.plan["expiresAt"];}
@@ -663,8 +663,8 @@ class LuluFace extends WristController {
         bitmap(dc,107,y,current==SEAT?wakeIds[pose]:frames[index]);
     }
     var checkedAt=null,stepsText="--",charge=null;
-    function showStats(){return lit && !guiding && !linking && !opened && cue==null && words==null && !hasMore();}
-    function footer(dc){
+    function showStats(){return lit && !linking && !opened && cue==null && words==null && !hasMore();}
+    function readStats(){
         var now=Time.now().value();
         if(checkedAt==null || now<checkedAt || now-checkedAt>=60){
             checkedAt=now;stepsText="--";charge=null;
@@ -674,6 +674,38 @@ class LuluFace extends WristController {
             }catch(e){}
             try{charge=System.getSystemStats().battery.toNumber();}catch(e){}
         }
+    }
+    function cell(dc,x,y,c){
+        color(dc,c);
+        dc.setPenWidth(2);dc.drawRoundedRectangle(x,y-7,23,14,3);dc.fillRectangle(x+24,y-3,3,6);
+        if(charge!=null && charge>=6){dc.fillRectangle(x+3,y-4,17*charge/100,8);}
+    }
+    // The date and the battery stay in sight while there is something to read.
+    // A hint goes between them until it retires.
+    function dayRow(dc,date,hint){
+        readStats();
+        var y=79,f=fineFont(),s=hint==null?dateLine(date):dayOnly(date),power=charge==null?"--":charge+"%";
+        var sw=dc.getTextWidthInPixels(s,f),pw=dc.getTextWidthInPixels(power,f);
+        var hw=hint==null?0:dc.getTextWidthInPixels(hint,f)+16;
+        // Beside a long hint the battery has no room for its number.
+        var full=sw+hw+48+pw<=270;
+        var x=227-(sw+hw+16+27+(full?5+pw:0))/2;
+        strong(dc,x+sw/2,y,f,s,INK);
+        if(hint!=null){txt(dc,x+sw+16+(hw-16)/2,y,f,hint,INK);}
+        x+=sw+hw+16;
+        cell(dc,x,y,INK);
+        if(full){strong(dc,x+32+pw/2,y,f,power,INK);}
+    }
+    // Below the feet, which cover the usual place while Lulu sits with something to tell.
+    function power(dc){
+        readStats();
+        var c=0x204B60,f=fineFont(),s=charge==null?"--":charge+"%";
+        var w=dc.getTextWidthInPixels(s,f),x=227-(27+6+w)/2;
+        cell(dc,x,428,c);
+        strong(dc,x+33+w/2,428,f,s,c);
+    }
+    function footer(dc){
+        readStats();
         var c=0x204B60;
         var f=fineFont();
         var power=charge==null?"--":charge+"%";
@@ -687,8 +719,7 @@ class LuluFace extends WristController {
         dc.fillEllipse(x+15,405,4,6);dc.fillCircle(x+17,415,3);
         strong(dc,x+20+gap+sw/2,406,f,stepsText,c);
         x=285-(27+gap+pw+1)/2;
-        dc.setPenWidth(2);dc.drawRoundedRectangle(x,399,23,14,3);dc.fillRectangle(x+24,403,3,6);
-        if(charge!=null && charge>=6){dc.fillRectangle(x+3,402,17*charge/100,8);}
+        cell(dc,x,406,c);
         strong(dc,x+27+gap+pw/2,406,f,power,c);
     }
     // The pairing code in the digits of the time.
@@ -706,18 +737,16 @@ class LuluFace extends WristController {
             else{bitmap(dc,x,222,codes[n]);x+=46;}
         }
     }
-    // One card and no Lulu: what to do and the code, or where to begin.
+    // One card and no Lulu: the code, and where to begin the first time.
     function pairing(dc){
         card(dc,47,110,360,230,14,CREAM);
-        if(guiding){
-            strong(dc,227,143,fineFont(),line(Rez.Strings.GuideTitle),INK);
-            var steps=[Rez.Strings.Guide1,Rez.Strings.Guide2,Rez.Strings.Guide3];
-            for(var i=0;i<3;i++){strong(dc,227,186+i*36,fineFont(),line(steps[i]),INK);}
-            strong(dc,227,308,fineFont(),line(Rez.Strings.GuideHold),0xB4481E);
-        }else if(shownCode()!=null){
+        var fault=trouble();
+        if(shownCode()!=null){
             strong(dc,227,165,small,line(Rez.Strings.GiveCode),INK);
             drawCode(dc,shownCode());
+            strong(dc,227,314,fineFont(),line(Rez.Strings.First),0xB4481E);
         }else{strong(dc,227,225,small,line(Rez.Strings.Checking),INK);}
+        if(fault!=null){strong(dc,227,376,small,fault,INK);}
     }
     function bubble(dc,s){
         wordsHalf=dc.getTextWidthInPixels(s,small)/2+18;
@@ -777,7 +806,7 @@ class LuluFace extends WristController {
         playMood(Time.now().value());
         dc.setAntiAlias(true);
         bitmap(dc,0,0,Rez.Drawables.Day);
-        if(linking || guiding){
+        if(linking){
             drawTime(dc,date,true);pairing(dc);return;
         }
         if(!opened){drawLulu(dc);}
@@ -785,16 +814,15 @@ class LuluFace extends WristController {
             drawDate(dc,date);drawTime(dc,date,false);
             if(words!=null){bubble(dc,words);}
             else if(hasMore()){bubble(dc,"•••");}
-            else if(showStats()){footer(dc);}
+            if(showStats()){footer(dc);}else{power(dc);}
         }else{
-            drawTime(dc,date,true);
             if(opened){sheet(dc);} // First: the hint depends on the pages.
             else{
                 message(dc,displayText());
                 for(var i=0;cue["choices"]!=null && i<2;i++){if(answered<0 || answered==i){option(dc,i);}}
             }
             var top=holdHint();
-            if(top!=null){strong(dc,227,78,fineFont(),top,INK);}
+            drawTime(dc,date,true);dayRow(dc,date,top);
         }
         drewCue();
     }

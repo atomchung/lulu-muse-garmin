@@ -4,6 +4,12 @@
 // A pairing belongs to one face: its code, its device and both credentials mean nothing under another path.
 import {faces} from './faces.mjs'
 const REACTIONS=['greet','tease','celebrate','relax','leave'], HISTORY=500
+// The numbers of python/wrist_core.py, which explains them.
+const CHECK_GAP=900, AWAY=2700, GREETING_KEPT=86400, ANSWER_KEPT=86400, LATER_LIMIT=4, LATER_FIRST=2700, LATER_STEP=1800, LATER_LAST=21600, LATER_KEPT=3600
+// The request of a line that its message carried for later. No client can send one: a name has no slash.
+const PREPARED='later/'
+// Per 10 minutes: wrong digits, and digits that wait for their watch. As in backend/enrollment.py of pacepal-wink.
+const MISSES=30, MISSES_ALL=200, WAITING=60, WAITING_ALL=100
 /** What the rules below need to know of a face. */
 const KNOWN=new Map(Object.entries(faces).map(([id,{ref,face}])=>{
  const actions=Object.keys(face.actions), expressions=face.expressions??[], looks=Object.keys(face.looks??{})
@@ -30,7 +36,7 @@ const name=v=>typeof v==='string'&&/^[A-Za-z0-9_:-]{1,80}$/.test(v)
 /** Only what this watch can show. A name or feature the face learned later needs the level in face.since. */
 function supported({face,actions,expressions,looks},level,body){
  const known=n=>(face.since?.[n]??0)<=level
- for(const part of [body,...(body.stages??[]),...(body.hold??[])])
+ for(const part of [body,...(body.stages??[]),...(body.hold??[]),...(body.later??[])])
   for(const [field,names] of [['expression',expressions],['action',actions],['look',looks]])
    if(has(part,field)&&!(names.includes(part[field])&&known(part[field])))fail(422,'unsupported_'+field,names.filter(known))
  for(const field of ['more','hold'])if(has(body,field)&&!(face[field]&&known(field)))fail(422,'unsupported_'+field,[])
@@ -45,6 +51,24 @@ function dialogue({face},body){
   &&choices.every(x=>line(x,face.choice))&&new Set(choices.map(x=>x.toLowerCase())).size===choices.length))fail(422,'invalid_choices')
  if(has(body,'replies')&&!beside(replies,x=>line(x,lines)))fail(422,'invalid_replies')
  if(has(body,'reactions')&&!beside(reactions,x=>REACTIONS.includes(x)))fail(422,'invalid_reactions')
+}
+/** Lines for the time when the assistant sleeps: each a say or an ask without a longer note, `after` seconds from the message. */
+function later(self,body){
+ let earliest=LATER_FIRST
+ const lines=body.later, bad=()=>fail(422,'invalid_later')
+ if(!has(body,'text')||!Array.isArray(lines)||!lines.length||lines.length>LATER_LIMIT)bad()
+ for(const x of lines){
+  if(!plain(x)||!has(x,'text')||!only(x,['after','text','choices','replies','reactions',...self.poseKeys])||!whole(x.after,earliest,LATER_LAST))bad()
+  try{dialogue(self,x)}catch{bad()}
+  earliest=x.after+LATER_STEP
+ }
+}
+/** What the wearer did with the character today, as the watch tells it. */
+function visit({face},query,at){
+ const when=k=>/^\d{1,10}$/.test(query.get(k)??'')?Math.min(Number(query.get(k)),at):null
+ const counts=/^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(query.get('played')??''), on=when('playedAt')
+ const saw=(query.get('saw')??'').split('.')
+ return {played:counts&&on!==null?{pokes:Number(counts[1]),feeds:Number(counts[2]),calls:Number(counts[3]),saw:Object.keys(face.sights??{}).filter(x=>saw.includes(x)),at:on}:null}
 }
 /** A mood, or up to six stages in a row. Returns the plan the watch keeps and its length. */
 function mood({poseKeys,DEFAULTS},body){
@@ -70,7 +94,7 @@ function mood({poseKeys,DEFAULTS},body){
  return plan
 }
 function view(ref,r,agent){
- const cue=JSON.parse(r.body), choices=cue.choices
+ const {later,...cue}=JSON.parse(r.body), choices=cue.choices // Later stays here until its time.
  if(!agent)return {id:r.id,expiresAt:r.expires,...cue}
  const {replies,reactions,...rest}=cue
  const item={id:r.id,expiresAt:r.expires,...rest,conversationRef:ref,requestId:r.request,acknowledged:r.ack!==null,firstSeenAt:r.seen,viewCount:r.views}
@@ -87,8 +111,10 @@ function view(ref,r,agent){
  return item
 }
 const isOpen=r=>r.idx===null&&r.closed===null&&r.replaced===null&&r.expires>now()
-/** Whether the watch ever displayed a message, and whether it is still waiting there. A tap proves the display. */
-const outcome=r=>({id:r.id,at:r.created,shown:r.seen!==null||r.idx!==null,...(r.read_at!==null?{read:true}:{}),open:isOpen(r)})
+/** Whether the watch ever displayed a message, and whether it is still waiting there. A tap proves the display.
+ *  Prepared: written ahead, and sent while the assistant said nothing. It names the message that brought it. */
+const outcome=r=>({id:r.id,at:r.created,shown:r.seen!==null||r.idx!==null,...(r.read_at!==null?{read:true}:{}),
+ ...(r.request.startsWith(PREPARED)?{prepared:r.request.split('/')[1]}:{}),open:isOpen(r)})
 
 async function route(req,env){
  const url=new URL(req.url), verb=req.method, query=url.searchParams
@@ -118,19 +144,26 @@ async function route(req,env){
   if(typeof secret!=='string'||secret.length<32)fail(503,'pairing_not_configured')
   if(typeof body.code!=='string'||!/^\d{6}$/.test(body.code))fail(422,'expected_six_digits')
   const at=now(), code=await hash(secret+':code:'+id+':'+body.code)
-  const limit=async(what,n)=>{
-   const bucket=what+':'+await hash(secret+':caller:'+(req.headers.get('cf-connecting-ip')??''))
-   const r=await one('insert into limits values(?,1,?) on conflict(bucket) do update set n=case when until<=? then 1 else n+1 end,until=case when until<=? then excluded.until else until end returning n',bucket,at+600,at,at)
-   if(r.n>n)fail(429,'slow_down')
-  }
+  const caller=await hash(secret+':caller:'+(req.headers.get('cf-connecting-ip')??''))
+  const counted=async(bucket,until=at+600)=>(await one('insert into limits values(?,1,?) on conflict(bucket) do update set n=n+1 returning n',bucket,until)).n
+  /** How much of a kind there is, from this caller and in total. */
+  const sums=what=>one('select coalesce(sum(case when substr(bucket,1,?)=? then n end),0) mine,coalesce(sum(n),0) total from limits where substr(bucket,1,?)=?',
+   what.length+caller.length,what+caller,what.length,what)
   await sql('delete from limits where until<=?',at).run()
   await sql('delete from pairs where (agent is null or device is null) and until<=?',at).run()
   await sql('update pairs set code=null where until<=? and code is not null',at).run()
   if(path==='link'){
-   await limit('link',10)
+   const wrong=await sums('miss:'), waiting=await sums('wait:')
+   if(wrong.mine>=MISSES||wrong.total>=MISSES_ALL)fail(429,'slow_down')
+   if((waiting.mine>=WAITING||waiting.total>=WAITING_ALL)&&!await one('select 1 from pairs where code=?',code))fail(429,'slow_down')
    const token=random()
-   const r=await one('insert into pairs(id,face,code,until,agent) values(?,?,?,?,?) on conflict(code) do update set agent=excluded.agent where agent is null returning id',newId(),id,code,at+600,await hash(token))
-   if(!r)fail(409,'code_taken')
+   const r=await one('insert into pairs(id,face,code,until,agent) values(?,?,?,?,?) on conflict(code) do update set agent=excluded.agent where agent is null returning id,device',newId(),id,code,at+600,await hash(token))
+   if(!r){
+    await counted('miss:'+caller+':'+Math.floor(at/60),at-at%60+660) // The tries of one minute run out together, ten minutes after its end.
+    fail(409,'code_taken')
+   }
+   // The digits wait for their watch. They are no wrong ones, and once it comes they no longer count.
+   if(r.device===null)await counted('wait:'+caller+':'+r.id)
    return json({agentToken:token})
   }
   if(typeof body.deviceSecret!=='string'||!/^v[0-9a-f]{32}$/.test(body.deviceSecret))fail(422,'invalid_device')
@@ -138,9 +171,10 @@ async function route(req,env){
   const mine=()=>one('select * from pairs where device=?',device)
   let r=await mine()
   if(!r){
-   await limit('watch',40)
+   if(await counted('watch:'+caller)>40)fail(429,'slow_down')
    await sql('insert into pairs(id,face,device,code,until,watch) values(?,?,?,?,?,?) on conflict(code) do update set device=excluded.device,watch=excluded.watch where device is null',newId(),id,device,code,at+600,await hash(key)).run()
    r=await mine()
+   if(r?.agent)await sql("delete from limits where substr(bucket,1,5)='wait:' and substr(bucket,-32)=?",r.id).run()
   }
   if(!r||(r.agent===null&&r.code!==code))fail(409,'code_taken')
   return json(r.agent===null?{code:body.code,expiresAt:r.until}:{credential:key})
@@ -150,18 +184,18 @@ async function route(req,env){
  const token=/^Bearer ([\w-]{43})$/i.exec(req.headers.get('authorization')||'')
  const pair=token&&(await one('select id from pairs where '+(watch?'watch':'agent')+'=? and face=?',await hash(token[1]),id))?.id
  if(!pair)fail(401,'unauthorized')
- // The user takes everything back: the pairing and all that was said. Only the assistant can ask, and both have to pair again.
+ // The user takes everything back: the pairing and all that was said. Either side may ask, and both have to pair again.
  if(path==='pair'&&verb==='DELETE'){
   await env.DB.batch([sql('delete from displays where cue in (select id from cues where pair=?)',pair),
-   ...['cues','acts','moods','greetings','looks','watches'].map(t=>sql('delete from '+t+' where pair=?',pair)),
+   ...['cues','acts','moods','greetings','looks','visits','watches'].map(t=>sql('delete from '+t+' where pair=?',pair)),
    sql('delete from pairs where id=?',pair)])
   return json({deleted:true})
  }
  const last=async()=>await one('select * from watches where pair=?',pair)??{seen:null,level:0,express:0,sequence:0,branches:0,reactions:0}
  const greeting=async()=>{
   const g=await one('select * from greetings where pair=?',pair)
-  const active=g&&g.at>now()-3600
-  return {revision:g?.rev??0,value:active?{intent:'greet',occurredAt:g.at}:null,expiresAt:active?g.at+3600:null}
+  const active=g&&g.at>now()-GREETING_KEPT
+  return {revision:g?.rev??0,value:active?{intent:'greet',occurredAt:g.at}:null,expiresAt:active?g.at+GREETING_KEPT:null}
  }
  const performance=async()=>{
   const r=await one('select * from moods where pair=? and expires>?',pair,now())
@@ -189,7 +223,7 @@ async function route(req,env){
   // A repeat of the last report, with or without its answer received.
   if(old?.at===value.occurredAt&&[old.rev,old.rev-1].includes(revision))return json(await greeting())
   if(revision!==(old?.rev??0))fail(409,'stale_revision')
-  if(value.occurredAt<=at-3600||value.occurredAt>at+60)fail(422,'invalid_time')
+  if(value.occurredAt<=at-GREETING_KEPT||value.occurredAt>at+60)fail(422,'invalid_time')
   if(old&&value.occurredAt<old.at)fail(409,'older_intent')
   const r=await one('insert into greetings values(?,1,?) on conflict(pair) do update set rev=rev+1,at=excluded.at where rev=? returning rev',pair,value.occurredAt,revision)
   if(!r)fail(409,'stale_revision')
@@ -199,8 +233,8 @@ async function route(req,env){
  if(rest==='interactions/express'&&!watch){
   if(verb==='GET'){
    const w=await last()
-   return json({level:w.level,canReact:!!w.reactions,canBranch:!!w.branches,canSequence:!!(w.express&&w.sequence),canPerform:!!w.express,performance:await performance(),intent:await greeting(),
-    look:await one('select name,at from looks where pair=?',pair)??null})
+   return json({watchCalled:w.seen!==null,level:w.level,canReact:!!w.reactions,canBranch:!!w.branches,canSequence:!!(w.express&&w.sequence),canPerform:!!w.express,performance:await performance(),intent:await greeting(),
+    look:await one('select name,at from looks where pair=?',pair)??null,...JSON.parse((await one('select told from visits where pair=?',pair))?.told??'{"played":null}')})
   }
   if(verb!=='POST')fail(405,'method_not_allowed')
   if(!name(body.requestId)||body.conversationRef!==ref)fail(422,'invalid_reference')
@@ -214,15 +248,33 @@ async function route(req,env){
   if(before)return before
   supported(self,(await last()).level,body)
   const receipt={requestId:body.requestId,expiresAt:at+plan.duration}
-  const fresh=await one('insert or ignore into acts values(?,?,?,?) returning request',pair,body.requestId,text,JSON.stringify(receipt))
-  if(!fresh)return await again()
-  await sql('insert or replace into moods values(?,?,?,?)',pair,JSON.stringify(plan),at,receipt.expiresAt).run()
-  return json(receipt,201)
+  // Both or neither: a repeat only gets the receipt, so it must not find one without the mood.
+  const [,fresh]=await env.DB.batch([
+   sql('insert or replace into moods select ?,?,?,? where not exists(select 1 from acts where pair=? and request=?)',pair,JSON.stringify(plan),at,receipt.expiresAt,pair,body.requestId),
+   sql('insert or ignore into acts values(?,?,?,?) returning request',pair,body.requestId,text,JSON.stringify(receipt))])
+  return fresh.results.length?json(receipt,201):await again()
+ }
+
+ const newest='(select rowid from cues where pair=? order by created desc,rowid desc limit 1)'
+ /** known: the newest message when the caller looked. Once another one has come in, this one stays out. */
+ const insert=(request,body,ttl,answerWindow,at,known=null)=>one('insert or ignore into cues(id,pair,request,body,ttl,answer_window,created,expires) select ?,?,?,?,?,?,?,? where ? is null or '+newest+'=? returning *',
+  newId(),pair,request,body,ttl,answerWindow,at,at+ttl,known,pair,known)
+ /** Open the line that the assistant's latest message carries for this moment, if there is one. A newer message brings
+  *  its own lines, so the earlier ones are gone with it. seen: the watch's previous call. */
+ const prepare=async(seen,at)=>{
+  if(seen===null||at-seen>=AWAY||await one('select 1 from cues where pair=? and '+OPEN+'?',pair,at))return
+  const m=await one("select *,coalesce(answered,closed,expires) ended,(select max(answered) from cues where pair=?) last,"+newest+" newest from cues where pair=? and request not like '"+PREPARED+"%' and json_type(body,'$.text')='text' order by created desc,rowid desc limit 1",pair,pair,pair)
+  const lines=(m&&JSON.parse(m.body).later)??[], n=lines.findLastIndex(x=>m.created+x.after<=at)
+  if(n<0||at>=m.created+lines[n].after+LATER_KEPT||at<Math.max(m.ended,m.last??0)+CHECK_GAP)return
+  const {after,...line}=lines[n], left=lines[n+1]?m.created+lines[n+1].after-at:LATER_KEPT
+  // It leaves in time for the next one. When that is close, only the next one comes.
+  if(left>=CHECK_GAP)await insert(PREPARED+m.id+'/'+n,stable({...DEFAULTS,durationSec:8,...line}),Math.min(LATER_KEPT,left),null,at,m.newest)
  }
 
  if(rest==='interactions'&&watch&&verb==='GET'){
   const on=k=>query.get(k)==='1'?1:0, level=query.get('level')??'0', at=now()
   if(!/^\d{1,3}$/.test(level))fail(422,'invalid_level')
+  await prepare((await last()).seen,at)
   await sql('insert or replace into watches values(?,?,?,?,?,?,?)',pair,at,Number(level),on('express'),on('sequence'),on('branches'),on('reactions')).run()
   // Where the wearer last saw the character. A name that FACE does not have is no reason to hold back a message.
   if(looks.length){
@@ -230,6 +282,8 @@ async function route(req,env){
    if(looks.includes(look)&&/^\d{1,10}$/.test(when))await sql('insert into looks values(?,?,?) on conflict(pair) do update set name=excluded.name,at=excluded.at where name<>excluded.name or at<>excluded.at',pair,look,Math.min(Number(when),at)).run()
    else await sql('delete from looks where pair=?',pair).run()
   }
+  const told=stable(visit(self,query,at))
+  await sql('insert into visits values(?,?) on conflict(pair) do update set told=excluded.told where told<>excluded.told',pair,told).run()
   // A line is shown once. A question may be opened again until it is answered or runs out.
   const r=await one("select * from cues where pair=? and "+OPEN+"? and (views=0 or json_type(body,'$.choices')='array') order by rowid desc limit 1",pair,at)
   const interaction=r?view(ref,r,false):null
@@ -241,14 +295,15 @@ async function route(req,env){
  if(rest==='interactions'&&!watch&&verb==='POST'){
   const {requestId,conversationRef,ttlSec=2700,answerWindowSec=null,durationSec=8}=body
   if(!name(requestId)||conversationRef!==ref)fail(422,'invalid_reference')
-  if(!only(body,['requestId','conversationRef','text','more','durationSec','ttlSec','choices','answerWindowSec','replies','reactions',...poseKeys])
+  if(!only(body,['requestId','conversationRef','text','more','durationSec','ttlSec','choices','answerWindowSec','replies','reactions','later',...poseKeys])
    ||(expressions.length&&!has(body,'expression')))fail(422,'invalid_publish_fields')
   if(!whole(ttlSec,1,3600))fail(422,'invalid_ttl')
   if(has(body,'answerWindowSec')&&!(whole(answerWindowSec,1,3600)&&has(body,'choices')))fail(422,'invalid_answer_window')
   if(!whole(durationSec,1,30))fail(422,'invalid_duration')
   dialogue(self,body)
+  if(has(body,'later'))later(self,body)
   const cue={...DEFAULTS,durationSec}
-  for(const k of [...poseKeys,'text','more','choices','replies','reactions'])if(has(body,k))cue[k]=body[k]
+  for(const k of [...poseKeys,'text','more','choices','replies','reactions','later'])if(has(body,k))cue[k]=body[k]
   const text=stable(cue)
   const again=async()=>{
    const r=await one('select * from cues where pair=? and request=?',pair,requestId)
@@ -265,9 +320,10 @@ async function route(req,env){
    const g=await greeting()
    if(!g.value||requestId!=='greet-'+g.revision)fail(409,'greeting_changed')
   }
-  if(cue.replies&&!w.branches)fail(409,'branch_face_required')
-  if(cue.reactions&&!w.reactions)fail(409,'reaction_face_required')
-  const r=await one('insert or ignore into cues(id,pair,request,body,ttl,answer_window,created,expires) values(?,?,?,?,?,?,?,?) returning *',newId(),pair,requestId,text,ttlSec,answerWindowSec,at,at+ttlSec)
+  const parts=[cue,...(cue.later??[])]
+  if(parts.some(x=>x.replies)&&!w.branches)fail(409,'branch_face_required')
+  if(parts.some(x=>x.reactions)&&!w.reactions)fail(409,'reaction_face_required')
+  const r=await insert(requestId,text,ttlSec,answerWindowSec,at)
   return r?json(view(ref,r,true),201):await again()
  }
 
@@ -275,7 +331,8 @@ async function route(req,env){
   if(query.get('conversationRef')!==ref)fail(422,'invalid_reference')
   const at=now(), asked="json_type(body,'$.choices')='array'", said="json_type(body,'$.text')='text'"
   if(rest==='interactions/results'){
-   const rows=await all('select * from cues where pair=? and ack is null and '+asked+' and (idx is not null or (replaced is null and (closed is not null or expires<=?))) order by coalesce(answered,closed,expires),rowid limit 50',pair,at)
+   // A question written ahead that nobody answered is no news: the assistant has to speak anyway, and history tells.
+   const rows=await all('select * from cues where pair=? and ack is null and '+asked+" and (idx is not null or (replaced is null and request not like '"+PREPARED+"%' and (closed is not null or expires<=?))) order by coalesce(answered,closed,expires),rowid limit 50",pair,at)
    // Only the face on the wrist fetches, so the assistant can tell which of the user's faces that is.
    return json({results:rows.map(r=>view(ref,r,true)),watchSeenAt:(await last()).seen})
   }
@@ -294,7 +351,10 @@ async function route(req,env){
   const answered=(await one('select max(answered) at from cues where pair=?',pair)).at
   const busy=!!await one('select 1 from cues where pair=? and '+OPEN+'?',pair,at)
   const intent=await greeting(), extra={}
-  if(intent.value)Object.assign(extra,{intent,greetingHandled:!!await one('select 1 from cues where pair=? and request=?',pair,'greet-'+intent.revision)})
+  if(intent.value){
+   const reply='greet-'+intent.revision
+   Object.assign(extra,{intent,greetingHandled:!!await one('select 1 from cues where pair=? and request=? union all select 1 from acts where pair=? and request=?',pair,reply,pair,reply)})
+  }
   return json({now:at,busy,lastMessage:message&&outcome(message),lastQuestion:question&&{...view(ref,question,true),createdAt:question.created},
    lastAnsweredAt:answered,secondsSinceAnswer:answered===null?null:Math.max(0,at-answered),...extra})
  }
@@ -318,12 +378,13 @@ async function route(req,env){
   if(!only(body,['choiceIndex'])||![0,1].includes(index))fail(422,'invalid_choice_index')
   if(r.idx===null){
    if(r.closed!==null)fail(410,'interaction_dismissed')
-   if(r.expires<=at)fail(410,'interaction_expired')
+   if(r.expires+ANSWER_KEPT<=at)fail(410,'interaction_expired')
    if(!cue.choices)fail(409,'interaction_has_no_choices')
    if(index>=cue.choices.length)fail(422,'invalid_choice_index')
   }
-  // A question that a newer message replaced still takes the answer the user gave before the watch knew.
-  await sql('update cues set idx=?,answered=? where id=? and idx is null and closed is null and expires>?',index,at,cid,at).run()
+  // The watch only offers an open question, so the user answered it in time, whatever became of it since. The assistant
+  // may have heard that it ran out; the answer is news again.
+  await sql('update cues set idx=?,answered=?,ack=null where id=? and idx is null and closed is null and expires>?',index,at,cid,at-ANSWER_KEPT).run()
   const done=await read()
   if(done.idx===null)fail(410,done.closed!==null?'interaction_dismissed':'interaction_expired')
   if(done.idx!==index)fail(409,'choice_already_recorded')

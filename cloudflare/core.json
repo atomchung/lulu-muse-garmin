@@ -1,0 +1,10 @@
+{
+ "core": "930201a79876cd1679f5e667839f714fc731a767",
+ "face": "15bf0ccffb508bb75bbed77b58352a2e6ebed7f9",
+ "files": [
+  "cloudflare/faces.mjs",
+  "cloudflare/muse.md",
+  "cloudflare/schema.sql",
+  "cloudflare/worker.mjs"
+ ]
+}
