@@ -1,9 +1,9 @@
-"""For the maintainer: make the files that a wearer downloads, for the relay that everyone shares.
+"""For the maintainer: what a wearer and their Muse get, for the relay that everyone shares.
 
-  python3 release.py https://RELAY OUTPUT_FOLDER
+  python3 release.py https://RELAY [OUTPUT_FOLDER]
 
-Compiles the face for every watch into OUTPUT_FOLDER and writes muse/lulu.py and SKILL.md. Always sign with the same key
-(SIGNING_KEY), or nobody can update.
+Writes muse/lulu.py and SKILL.md. With OUTPUT_FOLDER it also compiles the face for every watch into it. Always sign with
+the same key (SIGNING_KEY), or nobody can update.
 """
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
@@ -17,12 +17,14 @@ import configure
 ROOT = Path(__file__).resolve().parent
 
 
-def main(address, folder):
+def main(address, folder=None):
     configure.main(address)
     (ROOT/'WristTools.py').replace(ROOT/'muse/lulu.py')
     skill = (ROOT/'Skill.template').read_text(encoding='utf-8').replace('{{RULES}}', configure.rules())
     (ROOT/'SKILL.md').write_text(skill, **configure.PLAIN)
     (ROOT/'Pair.txt').unlink()
+    if folder is None:
+        return
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     devices = re.findall(r'product id="(\w+)"', (ROOT/'watchface/manifest.xml').read_text(encoding='utf-8'))
@@ -36,6 +38,6 @@ def main(address, folder):
 
 if __name__ == '__main__':
     build.utf8()
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (2, 3):
         raise SystemExit(__doc__)
     main(*sys.argv[1:])

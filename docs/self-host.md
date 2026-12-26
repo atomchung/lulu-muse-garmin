@@ -30,7 +30,7 @@ Work in a clone (`git clone https://github.com/atomchung/lulu-muse-garmin`), not
 | D2 Mach 2 / D2 Mach 2 Pro | `d2mach2` / `d2mach2pro` |
 | Approach S70 47 mm / S72 47 mm | `approachs7047mm` / `approachs7247mm` |
 
-3. They have Meta Muse, and it has a private Linux or macOS environment with Python 3.11 or later and can run a command on a schedule. Have them ask Muse if they are not sure. Without it Lulu still moves and tells the time, but never talks, and asks to be paired until they choose "Later". Let them decide.
+3. They have Meta Muse, and it has a private Linux or macOS environment with Python 3.11 or later and can run a command on a schedule. Have them ask Muse if they are not sure. Without it Lulu still moves and tells the time, but never talks, and it stops asking to be paired after about twenty raises. Let them decide.
 
 ## 2. Tools
 
@@ -75,7 +75,7 @@ Go on when the user says they see Lulu.
 ## 5. Muse
 
 1. The user gives Muse, in a private chat, the file `WristTools.py` and the whole text of `Pair.txt`.
-2. Muse asks for six digits. The phone stays near the watch, with Garmin Connect open. The user holds the speech bubble below the time, holds "Sure" when Lulu asks about pairing, and holds the card with the phone steps to see the digits. They work for 10 minutes.
+2. Muse asks for six digits. The phone stays near the watch, with Garmin Connect open. The user holds the speech bubble below the time, or the time itself when there is no bubble, and the digits appear. They work for 10 minutes.
 3. The user gives the digits to Muse, not to you.
 4. Within about five minutes Lulu says "Paired with Muse!". Only then is it done.
 

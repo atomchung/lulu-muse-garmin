@@ -22,10 +22,10 @@ from wrist_pack import assemble  # noqa: E402
 def rules():
     """How to talk on the watch: the same text for every face, from Wrist Core."""
     text = (ROOT/'cloudflare/muse.md').read_text(encoding='utf-8')
-    start, end = '## 每輪\n', '\n指令的完整說明'
-    if text.count(start) != 1 or text.count(end) != 1:
+    start = '## 每輪\n'
+    if text.count(start) != 1:
         raise SystemExit('Review configure.py: cloudflare/muse.md has other headings now.')
-    return text[text.index(start):text.index(end)].strip()
+    return re.split(r'\n(?=## )', text[text.index(start):])[0].strip()
 
 
 def main(address):

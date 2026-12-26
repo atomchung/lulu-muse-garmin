@@ -28,7 +28,7 @@
 
 - 一台 Mac 或 Windows 电脑，和一条能传数据的 USB 线。只有手机装不了。
 - 手机上的 Garmin Connect 已经连上手表。噜噜靠它上网，配对和聊天时手机要在附近。
-- 能用 Meta Muse 的地区和账号。没有 Muse 也能装，噜噜会动，但不会说话。它提示配对时选「晚点」，就不会再提示。
+- 能用 Meta Muse 的地区和账号。没有 Muse 也能装，噜噜会动，但不会说话。它提示配对时不用理它，抬腕约二十次后就不再提示。
 
 用 Claude Code、Codex 这类电脑上的 agent 时，它能帮你下载文件、带你放进手表，配对仍要由 Muse 来做。
 
@@ -59,7 +59,7 @@
 
 ## 目前状态
 
-版本 0.3.5，早期试用。
+版本 0.4.0，早期试用。
 
 - 手表上一句话最多 20 个字，每个答案最多 3 个字。
 - 只在 Forerunner 570 47 mm 真表上用过。其他型号能编译，还没在真表上试过。
@@ -69,7 +69,7 @@
 
 - 你和 Muse 在手表上的对话、你的回答和配对，会经过作者管理的 Cloudflare 服务并存在那里。作者技术上看得到，请不要在手表上聊敏感的事。
 - 步数和电量只显示在手表上，不会送出。
-- 手表会送出：你选的答案、消息什么时候显示和收起、你有没有长按表示看过、你什么时候跟噜噜打招呼。
+- 手表会送出：你选的答案、消息什么时候显示和收起、你有没有长按表示看过、你什么时候跟噜噜打招呼、当天长按了它几次。
 - 对话不会自动删除。想删除时跟 Muse 说「删掉噜噜的全部资料」，中转服务上的配对和对话会一起删掉。Cloudflare 的数据库备份最多再保留 30 天。
 - 不想让对话经过作者的服务，可以[自己架一份](docs/self-host.md)，需要一些开发工具。
 
@@ -77,7 +77,7 @@
 
 代码以 [MIT](LICENSE) 授权。**角色图不在 MIT 授权范围内**，没有取得权利方授权，见[角色图说明](docs/art.md)。
 
-对话规则、Muse 工具和中转来自 [sidepal-muse-garmin](https://github.com/atomchung/sidepal-muse-garmin)。
+对话规则、Muse 工具和中转跟金鱼表盘 Sidepal 用同一套代码，在这里一样以 MIT 授权。
 
 ---
 
@@ -101,14 +101,14 @@ You do three things yourself:
 
 Within about five minutes Lulu says "Paired with Muse!" on the watch. Then it is done.
 
-You need a Mac or a Windows PC, a USB cable that carries data, Garmin Connect on a phone that is connected to the watch and stays near it, and a Meta Muse account in a region where Muse is available. Without Muse, Lulu moves but does not talk. Choose "Later" when it asks to be paired and it stops asking.
+You need a Mac or a Windows PC, a USB cable that carries data, Garmin Connect on a phone that is connected to the watch and stays near it, and a Meta Muse account in a region where Muse is available. Without Muse, Lulu moves but does not talk. Ignore it when it asks to be paired, and after about twenty raises it stops asking.
 
 An agent on your computer, such as Claude Code or Codex, can download the file and guide you through the copy. Pairing is still done by your Muse.
 
 **Remove.** Ask Muse to delete everything of Lulu's, switch to another watch face, then remove Lulu from the list of faces on the watch.
 
-**Status.** 0.3.5, early. Worn only on a Forerunner 570 47 mm. The other watches compile and are untested on a wrist. A message has at most 20 characters and an answer at most 3. Everyone shares one free relay with limited capacity, so messages can be late or missing when it is busy.
+**Status.** 0.4.0, early. Worn only on a Forerunner 570 47 mm. The other watches compile and are untested on a wrist. A message has at most 20 characters and an answer at most 3. Everyone shares one free relay with limited capacity, so messages can be late or missing when it is busy.
 
-**Privacy.** Messages, answers and the pairing pass through and stay on a Cloudflare service run by the author, who could technically read them. Do not talk about sensitive things on the watch. The watch reports your answers, when a message was shown and hidden, whether you held it to mark it read, and when you greeted Lulu. Steps and battery never leave the watch. Ask Muse to delete everything of Lulu's and it is removed from the service; Cloudflare's database backups can keep it up to 30 more days. To keep messages to yourself, [run your own relay](docs/self-host.md).
+**Privacy.** Messages, answers and the pairing pass through and stay on a Cloudflare service run by the author, who could technically read them. Do not talk about sensitive things on the watch. The watch reports your answers, when a message was shown and hidden, whether you held it to mark it read, when you greeted Lulu, and how often you held it that day. Steps and battery never leave the watch. Ask Muse to delete everything of Lulu's and it is removed from the service; Cloudflare's database backups can keep it up to 30 more days. To keep messages to yourself, [run your own relay](docs/self-host.md).
 
 **License.** Code is [MIT](LICENSE). The character art is not covered and was made without permission from its owner. See [the note on art](docs/art.md).
