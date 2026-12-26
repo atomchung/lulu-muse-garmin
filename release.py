@@ -38,7 +38,7 @@ def main(address, folder=None):
     folder.mkdir(parents=True, exist_ok=True)
     wanted = [(device, face) for face in build.faces() for device in sorted(build.devices(face))]
     for face in build.faces():
-        if not os.environ.get('SIGNING_KEY_'+face.upper()):
+        if not Path(os.environ.get('SIGNING_KEY_'+face.upper(), '')).is_file():  # Or the build would make a new one.
             raise SystemExit(f'Set SIGNING_KEY_{face.upper()} to the key that signed the earlier files of this face.')
     with tempfile.TemporaryDirectory(dir=folder) as made, ThreadPoolExecutor(4) as pool:  # All of them, or none.
         files = [Path(made)/f'{face.upper()}-{device}.prg' for device, face in wanted]
