@@ -10,6 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 import re
 import sys
+import tempfile
 
 import build
 import configure
@@ -29,9 +30,14 @@ def main(address, folder=None):
     folder.mkdir(parents=True, exist_ok=True)
     devices = re.findall(r'product id="(\w+)"', (ROOT/'watchface/manifest.xml').read_text(encoding='utf-8'))
     build.signing_key()
-    with ThreadPoolExecutor(4) as pool:
-        list(pool.map(lambda device: build.compile_face(device, folder/f'LULU-{device}.prg'), devices))
-    sums = ''.join(f'{sha256(file.read_bytes()).hexdigest()}  {file.name}\n' for file in sorted(folder.glob('LULU-*.prg')))
+    with tempfile.TemporaryDirectory(dir=folder) as made, ThreadPoolExecutor(4) as pool:  # All of them, or none.
+        files = [Path(made)/f'LULU-{device}.prg' for device in sorted(devices)]
+        list(pool.map(build.compile_face, sorted(devices), files))
+        sums = ''.join(f'{sha256(file.read_bytes()).hexdigest()}  {file.name}\n' for file in files)
+        for old in folder.glob('LULU-*.prg'):
+            old.unlink()
+        for file in files:
+            file.replace(folder/file.name)
     (folder/'SHA256SUMS.txt').write_text(sums, **configure.PLAIN)
     print(len(devices), 'watches in', folder)
 
