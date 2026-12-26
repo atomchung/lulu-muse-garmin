@@ -1,6 +1,9 @@
 {
- "core": "11be778bf6e6ada31e4734f06629960c51718dee",
- "face": "eaa41afaf38596d28d376819694cd402d638f6e9",
+ "core": "5e7012d6d98854e790d8132399780faa2370f16c",
+ "faces": {
+  "lulu": "8f116285881d3bb07b9916b7e513f8f427cfd74d",
+  "jolly": "c2830618efdc217465aa1287adfdd7cd794c69d3"
+ },
  "files": [
   "cloudflare/faces.mjs",
   "cloudflare/muse.md",

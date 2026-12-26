@@ -16,7 +16,7 @@ from wrist_core import WINK
 
 HERE = Path(__file__).resolve().parent
 EXPORTS = ('run', 'writes', 'preview', 'client', 'explain', 'recent', 'kept', 'log_results', 'hook_events', 'answered', 'fresh_events',
-           'since_look', 'quiet_status', 'pair', 'zone', 'load_settings')
+           'moment', 'looked', 'outcome', 'messages', 'since_look', 'quiet_status', 'pair', 'zone', 'load_settings')
 
 
 def assemble(entry):

@@ -444,3 +444,162 @@ def read_visit(query, face, now):
     saw = [name for name in face.get('sights', {}) if name in query.get('saw', '').split('.')]
     told['played'] = dict(zip(PLAYED, map(int, counts.groups())), saw=saw, at=at) if counts and at is not None else None
     return told
+
+
+# The downloaded assistant and the relay use the same decision and message format.
+NOTE_LIMIT, SUMMARY_LIMIT, ARC_SECONDS = 240, 360, 48*3600
+
+
+def turn_key(ref, state, results):
+    """An answer or another writer changes the draft. A note, clock tick or display does not."""
+    import hashlib
+    import json
+    last = state.get('lastMessage') or {}
+    answers = sorted((row['id'], row['answer']['label']) for row in results if row.get('answer'))
+    changes = [ref, last.get('prepared') or last.get('id'), state.get('lastAnsweredAt'), answers]
+    return hashlib.sha256(json.dumps(changes).encode()).hexdigest()[:20]
+
+
+def live_bond(bond, row, now):
+    """Project an ended story out of a read. Persist this only with the next write."""
+    arc = bond.get('arc')
+    if not arc:
+        return bond
+    ignored = row.get('choices') and row.get('shown') and 'answer' not in row and not row.get('open')
+    dropped = arc.get('out') and row.get('answer') == arc['out']
+    if ignored or dropped or now >= arc['since'] + ARC_SECONDS:
+        return dict(bond, arc=None)
+    return bond
+
+
+def changed_bond(bond, change, face, item, now):
+    result = dict(bond)
+    if 'joke' in change:
+        joke = change['joke'].strip()
+        result['jokes'] = [*(j for j in bond.get('jokes', ()) if j != joke), joke][-3:]
+    if 'arc' in change:
+        old, arc = bond.get('arc'), change['arc']
+        since = old['since'] if old and arc and old['topic'] == arc['topic'] else now
+        result['arc'] = arc and dict(arc, since=since, last=[face, item])
+    return result
+
+
+def companion_turn(ref, seen, rows, journal, facts, bond, where, timezone, outcome):
+    """Only facts needed to decide this turn. Rows are oldest first, pending answers stay separate."""
+    from datetime import datetime, timedelta
+    state, results = seen['state'], seen['results']
+    now = state['now']
+    local = lambda at: datetime.fromtimestamp(at, where)
+    clock = local(now)
+    hush = bool(seen['quiet'] and seen['quiet']['active'])
+    inbox = [dict(question=r.get('text'), status=r['status'],
+                  **({'answer': {k: r['answer'][k] for k in ('label','plannedReply','plannedReaction') if k in r['answer']}}
+                     if r.get('answer') else {})) for r in results]
+    press = None if hush else greeting_offer(state, [])
+    if press:
+        press = {k: press[k] for k in ('requestId', 'minutesAgo')}
+    # Play is an invitation. An answer, new fact or the regular speech deadline still takes precedence.
+    due = None if hush else ('reply' if any(r.get('answer') for r in results) else message_due(state))
+    mood = not hush and seen['required'] == 'mood'
+    if press:
+        press['canGesture'] = not (due or mood or (state.get('lastMessage') or {}).get('open'))
+    since = (clock-timedelta(days=1)).replace(hour=18, minute=0, second=0, microsecond=0).timestamp()
+    today = [r for r in facts if since <= r['at'] <= now]
+    summary = next((r['text'] for r in reversed(today) if r.get('summary') and local(r['at']).date() == clock.date()), None)
+    def line(row):
+        return ' '.join(filter(None, (local(row['at']).strftime('%m-%d %H:%M'), row['text'],
+                                     '['+'/'.join(row['choices'])+']' if row.get('choices') else '',
+                                     '(prepared)' if row.get('prepared') else '', outcome(row))))
+    pending = {r['id'] for r in results}
+    history = [line(r) for r in rows[-12:] if r.get('id') not in pending]
+    notes = dict(summary=summary, today=[line(r) for r in today if not r.get('summary')][-12:], jokes=bond.get('jokes', []))
+    # Keep whole facts, newest first in the budget. Never truncate answers.
+    while sum(map(len, notes['today'])) > 1350:
+        notes['today'].pop(0)
+    arc = bond.get('arc')
+    if arc:
+        notes['arc'] = dict(topic=arc['topic'], next=arc.get('next'), hoursLeft=-(-(arc['since']+ARC_SECONDS-now)//3600))
+    look, played = seen.get('look'), seen.get('played')
+    avoid = {k: [r[k] for r in journal if k in r and 'error' not in r][-3:] for k in ('vibe','expression')}
+    return dict(turn_id=turn_key(ref, state, results), local_time=clock.strftime('%Y-%m-%d %a %H:%M'), timezone=timezone,
+                quiet=seen['quiet'] and seen['quiet']['window'], quiet_now=hush,
+                next='wait' if hush else 'reply' if due == 'reply' else 'speak' if due else 'perform' if mood else 'optional',
+                required=due, mood_due=mood, waiting=waiting(state), inbox=inbox, greeting=press, notes=notes,
+                history=history, avoid=avoid, watch=dict(level=seen['level'], replies=seen['canBranch'], reactions=seen['canReact'],
+                    look=look and look.get('name'), mood={k:v for k,v in (seen.get('performance') or {}).items() if k in ('action','expression','look')},
+                    interactions=played and {k:played[k] for k in (*PLAYED,'saw') if k in played}))
+
+
+def choice_reactions(part, available):
+    """Keep authored gestures in option order. Give unassigned sides distinct offline moves."""
+    if not isinstance(part, dict) or not part.get('choices') or len(available) < 2:
+        return part
+    pair = part.get('reactions', [None, None])
+    if not isinstance(pair, list) or len(pair) != 2 or any(
+            g is not None and (not isinstance(g, str) or g not in available) for g in pair):
+        raise ValueError('invalid_reactions')
+    first, second = pair
+    if first is None:
+        first = next(g for g in available if g != second)
+    if second is None or second == first:
+        second = next(g for g in available if g != first)
+    return dict(part, reactions=[first, second])
+
+
+def watch_plan(fields, turn, can, face):
+    """Turn a single update into existing checked message/mood commands. No writes here."""
+    if fields.get('turn_id') != turn['turn_id']:
+        raise ValueError('turn_changed')
+    if turn['quiet_now']:
+        raise ValueError('quiet_hours')
+    if not re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9_:-]{0,63}', fields.get('requestId', '')):
+        raise ValueError('invalid_request_id')
+    greeting = turn.get('greeting')
+    if (greeting and fields['requestId'] != greeting['requestId']) or (
+            not greeting and re.fullmatch(r'greet-[0-9]+', fields['requestId'])):
+        raise ValueError('greeting_changed')
+    content = {k:v for k,v in fields.items() if k not in ('turn_id','note','summary','bond')}
+    speech = 'text' in content
+    if not speech and turn['required']:
+        raise ValueError('message_due')
+    if not set(content) & {'text','vibe','stages','action','expression','look','hold','duration'}:
+        raise ValueError('empty_update')
+    if speech and turn.get('watch', {}).get('reactions'):
+        available = available_gestures(face, can['actions'])
+        content = choice_reactions(content, available)
+        if isinstance(content.get('later'), list):
+            content['later'] = [choice_reactions(line, available) for line in content['later']]
+    # A brief gesture need not replace hours of existing mood or reset the speech clock.
+    if (greeting and not speech and not turn['mood_due'] and 'bond' not in fields
+            and set(content) & {'action','expression'} and not set(content)-{'requestId','action','expression'}):
+        if not greeting.get('canGesture', True):
+            raise ValueError('message_waiting')
+        return 'act', content, None
+    mood = {k:content.pop(k) for k in ('vibe','duration','stages','hold','look') if k in content}
+    if 'stages' in mood and ('vibe' in mood or 'duration' in mood):
+        raise ValueError('invalid_sequence')
+    filled = None
+    if 'stages' not in mood:
+        if not mood.get('vibe') and not mood.get('duration') and (turn['mood_due'] or mood or not speech):
+            ready = vibes(can, face)
+            if ready:
+                previous = turn['avoid']['vibe'][-1:]
+                filled = next((k for k in ('curious','focused','teasing',*ready) if k in ready and k not in previous), next(iter(ready)))
+                mood['vibe'] = filled
+            else:
+                filled = next(iter(can['actions']))
+                mood.update(action=filled, duration=VIBE_LASTS)
+        if mood:
+            for key in ('action', 'expression'):
+                # The first swim after a line must not reverse an explicit approach or retreat.
+                if key in content and (not speech or 'vibe' not in mood or key == 'action'):
+                    mood[key] = content[key]
+            if 'duration' in mood and 'vibe' not in mood:
+                mood.setdefault('action', next(iter(can['actions'])))
+    if not speech:
+        if set(content)-{'requestId','action','expression'} or 'bond' in fields or ('stages' in mood and len(content)>1):
+            raise ValueError('message_fields_require_text')
+        return 'act', dict(mood, requestId=content['requestId']), filled
+    if mood:
+        content['mood'] = mood
+    return 'ask' if 'choices' in content else 'say', content, filled

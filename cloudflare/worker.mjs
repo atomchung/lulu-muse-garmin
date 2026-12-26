@@ -197,6 +197,10 @@ async function route(req,env){
   const active=g&&g.at>now()-GREETING_KEPT
   return {revision:g?.rev??0,value:active?{intent:'greet',occurredAt:g.at}:null,expiresAt:active?g.at+GREETING_KEPT:null}
  }
+ const currentPress=request=>{
+  const revision=/^(?:mood-)?greet-([0-9]+)$/.exec(request)?.[1]
+  return revision?[' and exists(select 1 from greetings where pair=? and cast(rev as text)=? and at>unixepoch()-?)',[pair,revision,GREETING_KEPT]]:['',[]]
+ }
  const performance=async()=>{
   const r=await one('select * from moods where pair=? and expires>?',pair,now())
   if(!r)return null
@@ -248,22 +252,26 @@ async function route(req,env){
   if(before)return before
   supported(self,(await last()).level,body)
   const receipt={requestId:body.requestId,expiresAt:at+plan.duration}
-  // Both or neither: a repeat only gets the receipt, so it must not find one without the mood.
+  // Check the revision in the same transaction that installs the mood, including a line's first write.
+  const [guard,args]=currentPress(body.requestId)
   const [,fresh]=await env.DB.batch([
-   sql('insert or replace into moods select ?,?,?,? where not exists(select 1 from acts where pair=? and request=?)',pair,JSON.stringify(plan),at,receipt.expiresAt,pair,body.requestId),
-   sql('insert or ignore into acts values(?,?,?,?) returning request',pair,body.requestId,text,JSON.stringify(receipt))])
-  return fresh.results.length?json(receipt,201):await again()
+   sql('insert or replace into moods select ?,?,?,? where not exists(select 1 from acts where pair=? and request=?)'+guard,pair,JSON.stringify(plan),at,receipt.expiresAt,pair,body.requestId,...args),
+   sql('insert or ignore into acts select ?,?,?,? where 1'+guard+' returning request',pair,body.requestId,text,JSON.stringify(receipt),...args)])
+  return fresh.results.length?json(receipt,201):(await again()??fail(409,'greeting_changed'))
  }
 
  const newest='(select rowid from cues where pair=? order by created desc,rowid desc limit 1)'
  /** known: the newest message when the caller looked. Once another one has come in, this one stays out. */
- const insert=(request,body,ttl,answerWindow,at,known=null)=>one('insert or ignore into cues(id,pair,request,body,ttl,answer_window,created,expires) select ?,?,?,?,?,?,?,? where ? is null or '+newest+'=? returning *',
-  newId(),pair,request,body,ttl,answerWindow,at,at+ttl,known,pair,known)
- /** Open the line that the assistant's latest message carries for this moment, if there is one. A newer message brings
-  *  its own lines, so the earlier ones are gone with it. seen: the watch's previous call. */
+ const insert=(request,body,ttl,answerWindow,at,known=null,gesture=false)=>{
+  const [guard,args]=currentPress(request)
+  const free=gesture?" and not exists(select 1 from cues where pair=? and "+OPEN+"? and json_type(body,'$.text')='text')":""
+  return one('insert or ignore into cues(id,pair,request,body,ttl,answer_window,created,expires) select ?,?,?,?,?,?,?,? where (? is null or '+newest+'=?)'+guard+free+' returning *',
+   newId(),pair,request,body,ttl,answerWindow,at,at+ttl,known,pair,known,...args,...(gesture?[pair,at]:[]))
+ }
+ /** Keep the newest plan on its original clock. An ordinary line only delays playback. */
  const prepare=async(seen,at)=>{
   if(seen===null||at-seen>=AWAY||await one('select 1 from cues where pair=? and '+OPEN+'?',pair,at))return
-  const m=await one("select *,coalesce(answered,closed,expires) ended,(select max(answered) from cues where pair=?) last,"+newest+" newest from cues where pair=? and request not like '"+PREPARED+"%' and json_type(body,'$.text')='text' order by created desc,rowid desc limit 1",pair,pair,pair)
+  const m=await one("select *,(select max(coalesce(answered,closed,replaced,expires)) from cues where pair=? and request not like '"+PREPARED+"%' and json_type(body,'$.text')='text') ended,(select max(answered) from cues where pair=?) last,"+newest+" newest from cues where pair=? and request not like '"+PREPARED+"%' and json_type(body,'$.later')='array' order by created desc,rowid desc limit 1",pair,pair,pair,pair)
   const lines=(m&&JSON.parse(m.body).later)??[], n=lines.findLastIndex(x=>m.created+x.after<=at)
   if(n<0||at>=m.created+lines[n].after+LATER_KEPT||at<Math.max(m.ended,m.last??0)+CHECK_GAP)return
   const {after,...line}=lines[n], left=lines[n+1]?m.created+lines[n+1].after-at:LATER_KEPT
@@ -314,17 +322,15 @@ async function route(req,env){
   if(before)return before
   const w=await last(), at=now()
   supported(self,w.level,cue)
-  const waiting=await one('select body from cues where pair=? and '+OPEN+'?',pair,at)
-  if(waiting&&!cue.text&&JSON.parse(waiting.body).text)fail(409,'message_waiting')
-  if(/^greet-\d+$/.test(requestId)){
-   const g=await greeting()
-   if(!g.value||requestId!=='greet-'+g.revision)fail(409,'greeting_changed')
-  }
   const parts=[cue,...(cue.later??[])]
   if(parts.some(x=>x.replies)&&!w.branches)fail(409,'branch_face_required')
   if(parts.some(x=>x.reactions)&&!w.reactions)fail(409,'reaction_face_required')
-  const r=await insert(requestId,text,ttlSec,answerWindowSec,at)
-  return r?json(view(ref,r,true),201):await again()
+  const r=await insert(requestId,text,ttlSec,answerWindowSec,at,null,!cue.text)
+  if(r)return json(view(ref,r,true),201)
+  const repeated=await again()
+  if(repeated)return repeated
+  if(!cue.text&&await one('select 1 from cues where pair=? and '+OPEN+'?',pair,at))fail(409,'message_waiting')
+  fail(409,'greeting_changed')
  }
 
  if(!watch&&verb==='GET'&&['interactions/results','interactions/context','interactions/history'].includes(rest)){

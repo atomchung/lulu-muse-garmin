@@ -21,7 +21,7 @@ HOLD_ACTIVE = 900  # A face that was named by use or pair has this long to make 
 JUST_CHANGED = 900
 DOWN = 1800        # The user hears about relays that have not answered for this long.
 HANDS_OFF = 120    # Whoever has just looked at the watch gets this long to act before the hook wakes another agent.
-FACT_LENGTH = 80   # Every turn carries the facts, so each is one short line.
+FACT_LENGTH = NOTE_LIMIT
 FACTS_SHOWN = 12
 FACTS_KEPT = 200
 JOKES_KEPT = 3
@@ -177,6 +177,9 @@ def face_client(entry):
 
         def send(path, method='GET', body=None):
             sealed = seal_body(seal['keys'], body) if 'keys' in seal and body is not None else body
+            # The first half of a combined greeting needs the same revision check as the line.
+            if path == '/interactions/express' and body and re.fullmatch(r'mood-greet-[0-9]+',body.get('requestId','')):
+                sealed = dict(sealed, requestId=body['requestId'])
             answer = request(base+path, method, sealed, token)
             return open_answer(seal['keys'], answer) if 'keys' in seal else answer
         words = method == 'POST' and bool({'later', *WORDS} & set(body or {}))
@@ -374,13 +377,7 @@ def shared_bond():
 
 def keep_bond(change, face, item):
     """Remember what came with a message that went out. item is the message, on that face."""
-    bond, now = shared_bond(), int(time.time())
-    if 'joke' in change:
-        joke = change['joke'].strip()
-        bond['jokes'] = [*(j for j in bond['jokes'] if j != joke), joke][-JOKES_KEPT:]
-    if 'arc' in change:
-        old, arc = bond['arc'], change['arc']
-        bond['arc'] = arc and dict(arc, since=old['since'] if old and old['topic'] == arc['topic'] else now, last=[face, item])
+    bond = changed_bond(shared_bond(), change, face, item, int(time.time()))
     write_file(ROOT/'bond.json', json.dumps(bond, ensure_ascii=False))
 
 
@@ -407,7 +404,7 @@ class Faces:
         for name, kit in self.kits.items():
             kit.client.elsewhere = lambda name=name: [row for other, k in self.kits.items() if other != name
                                                       for row in k.kept().values()]
-            kit.client.noted = lambda: [row['at'] for row in facts()]
+            kit.client.noted = lambda: [row['at'] for row in facts() if not row.get('shared') and not row.get('summary')]
         self.paired = [name for name, kit in self.kits.items() if kit.client.KEY.is_file()]
         self.state = stored(ROOT/'active.json')
         self.active = self.state.get('active') if self.state.get('active') in self.paired else None
@@ -623,6 +620,96 @@ def part_bond(op, fields):
     return {k: v for k, v in fields.items() if k != 'bond'}, check_bond(fields['bond'], fields.get('choices'))
 
 
+def finish_update(faces, path, receipt):
+    """Finish local work for an accepted write. Never send a second message to recover an ack."""
+    if 'pending' not in receipt:
+        return
+    if 'bond' in receipt:
+        write_file(ROOT/'bond.json', json.dumps(receipt['bond'], ensure_ascii=False))
+    entries = facts()
+    for item in entries:
+        if receipt['spoke'] and item['at'] <= receipt['at']:
+            item['shared'] = True
+    if not any(item.get('receipt') == receipt['digest'] for item in entries):
+        entries.extend(receipt['added'])
+    if entries:
+        write_file(ROOT/'facts.jsonl',''.join(json.dumps(r,ensure_ascii=False)+'\n' for r in entries[-FACTS_KEPT:]))
+    for owner, pending in receipt['pending'].items():
+        if owner not in faces.paired or receipt['owners'][owner] != pairing_id(faces.kits[owner]):
+            continue  # A new pairing must never receive acknowledgments from the previous one.
+        kit = faces.kits[owner]
+        kit.log_results(pending)
+        for row in pending:
+            kit.run('ack',item=row['id'])
+    write_file(path, json.dumps({k: receipt[k] for k in ('owner','digest','sent')}))
+
+
+def pairing_id(kit):
+    return hashlib.sha256(kit.client.KEY.read_bytes()).hexdigest()
+
+
+def compact(faces, fields=None):
+    """One observation across paired faces. Only confirm results after the write succeeds."""
+    path = ROOT/'last-update.json'
+    receipt = stored(path)
+    owners = {name: pairing_id(faces.kits[name]) for name in faces.paired}
+    if receipt.get('owner') in owners.values():
+        finish_update(faces, path, receipt)
+    if fields is not None:
+        require(isinstance(fields, dict), 'Expected one update object')
+        signature = hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
+        if receipt.get('digest') == signature and receipt.get('owner') in owners.values():
+            return receipt['sent']
+    faces.look()
+    name = faces.active
+    if fields is None and refresh(name, faces.entries[name]):
+        faces = Faces()
+        faces.look()
+        name = faces.active
+    kit = faces.kits[name]
+    seen = kit.run('observe')
+    received = dict(faces.rows, **{name: seen['results']})
+    seen['results'] = [r for rows in received.values() for r in rows]
+    rows = sorted(kit.messages()+kit.client.elsewhere(), key=lambda r:r['at'])
+    now = seen['state']['now']
+    original = shared_bond()
+    arc = original.get('arc')
+    last = next((r for r in rows if arc and r['id'] == arc['last'][1]), {})
+    bond = live_bond(original, last, now)
+    tz = kit.load_settings().get('timezone', '+00:00')
+    turn = companion_turn(kit.client.REF, seen, rows, kit.recent(0), facts(), bond, kit.zone(tz), tz, kit.outcome)
+    face = face_of(kit.client)
+    can = abilities(seen['level'], face)
+    if fields is None:
+        kit.looked()
+        if len(faces.paired) > 1:
+            turn.update(active=name, faceChanged=faces.changed(), expired=faces.expired, unavailable=faces.missing)
+        turn['supports'] = dict(text=face['text'], choice=face['choice'], expressions=can['expressions'],
+                                actions=list(can['actions']), vibes=list(vibes(can, face)), looks=list(can['looks']),
+                                reactions=list(face.get('gestures', {})) if seen['canReact'] else [])
+        return turn
+    change = check_bond(fields['bond'], fields.get('choices')) if 'bond' in fields else {}
+    for key, limit in [('note',NOTE_LIMIT), ('summary',SUMMARY_LIMIT)]:
+        if key in fields:
+            require(isinstance(fields[key], str) and fields[key].strip() and len(fields[key]) <= limit, 'Invalid '+key)
+    op, command, filled = watch_plan(fields, turn, can, face)
+    if op in ('say','ask'):
+        command['turn'] = kit.moment(seen['state'])
+    sent = kit.run(op, command)
+    if filled:
+        sent['default_mood'] = filled
+    sent.setdefault('next','done')
+    receipt = dict(owner=owners[name], owners=owners, digest=signature, sent=sent, at=now, spoke='text' in fields,
+                   pending={k:v for k,v in received.items() if v},
+                   added=[dict(at=now,text=fields[k],summary=k=='summary',shared=True,receipt=signature)
+                          for k in ('note','summary') if k in fields])
+    if bond != original or change:
+        receipt['bond'] = changed_bond(bond, change, name, sent.get('id'), now)
+    write_file(path, json.dumps(receipt))
+    finish_update(faces, path, receipt)
+    return sent
+
+
 def route(args):
     require(args, 'Expected turn, hook, faces, pair, catalog, preview, history, note, skip, settings or a message')
     op, *rest = args
@@ -647,6 +734,10 @@ def route(args):
     if op == 'pair' and len(rest) == 1:
         return faces.pair(rest[0])
     require(faces.paired or op in ('catalog', 'preview'), 'No face is paired here')
+    if op == 'turn' and rest == ['compact']:
+        return compact(faces)
+    if op == 'update_watch' and not rest:
+        return compact(faces, json.load(sys.stdin))
     if op == 'settings' and rest in ([], ['set']):
         kits = [faces.kits[name] for name in faces.paired]
         if not rest:
@@ -672,7 +763,12 @@ def route(args):
     name = faces.active or name_of(HOME_ENTRY)
     kit = faces.kits[name]
     if op == 'catalog' and not rest:
-        return kit.run(op)
+        catalog = kit.run(op)
+        catalog.update(tools=['turn compact','update_watch','history','note','settings','hook'],
+                       update_watch=dict(required=['turn_id','requestId'], text=['text','choices','replies','reactions','more','later'],
+                                         mood=['vibe','duration','look','hold','action','expression','stages'],
+                                         note=NOTE_LIMIT, summary=SUMMARY_LIMIT, bond=BOND_NOTE))
+        return catalog
     if op == 'history' and len(rest) <= 1:
         return kit.run(op, item=rest[0] if rest else None)
     if op == 'preview' and len(rest) == 1:

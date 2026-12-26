@@ -18,6 +18,14 @@ import configure
 ROOT = Path(__file__).resolve().parent
 
 
+def compiled(device, out, face):
+    """Several compilers at a time can run out of memory, so one that fails gets a second try."""
+    try:
+        build.compile_face(device, out, face)
+    except SystemExit:
+        build.compile_face(device, out, face)
+
+
 def main(address, folder=None):
     configure.main(address)
     (ROOT/'WristTools.py').replace(ROOT/'muse/lulu.py')
@@ -34,7 +42,7 @@ def main(address, folder=None):
             raise SystemExit(f'Set SIGNING_KEY_{face.upper()} to the key that signed the earlier files of this face.')
     with tempfile.TemporaryDirectory(dir=folder) as made, ThreadPoolExecutor(4) as pool:  # All of them, or none.
         files = [Path(made)/f'{face.upper()}-{device}.prg' for device, face in wanted]
-        list(pool.map(build.compile_face, [device for device, _ in wanted], files, [face for _, face in wanted]))
+        list(pool.map(compiled, [device for device, _ in wanted], files, [face for _, face in wanted]))
         sums = ''.join(f'{sha256(file.read_bytes()).hexdigest()}  {file.name}\n' for file in files)
         for old in [old for face in build.faces() for old in folder.glob(face.upper()+'-*.prg')]:
             old.unlink()

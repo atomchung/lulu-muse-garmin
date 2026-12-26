@@ -1,0 +1,2 @@
+// The relay this watch talks to. configure.py writes Config.mc, which stays out of Git.
+(:background) const BASE_URL = "https://musewrist.invalid/jolly";

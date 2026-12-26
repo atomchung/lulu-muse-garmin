@@ -14,7 +14,7 @@ JOURNAL_LIMIT = 2000
 RECENT = 8
 HISTORY = 60        # Messages in one turn, about two days. Every turn pays for them; history <day> reads the ones before.
 HINTS = {
-    'turn_changed': 'Since the turn that this message was written from, the user answered, or you said or noted something else, maybe in another chat, or this message did arrive. Run turn again and write from what it shows now.',
+    'turn_changed': 'Since the turn that this message was written from, the user answered, or you said something else, maybe in another chat, or this message did arrive. Run turn again and write from what it shows now.',
     'interaction_in_progress': 'A message is still open on the watch. Run turn and wait for its answer or expiry; do not resend.',
     'message_waiting': 'A message is still open on the watch, and a short cue without text would replace it. Use act with a duration, or send say or ask.',
     'request_id_conflict': 'This requestId was already used with other content. Resend the original content, or use a new requestId for a new message.',
@@ -168,9 +168,9 @@ def split(op, fields):
             (op,{k:v for k,v in fields.items() if k!='mood'})]
 
 
-def writes(op, fields, can=None):
+def writes(op, fields, can=None, quiet_at=None):
     """Everything one command sends, checked: operation, what Muse gave, route and body. can: what this watch can show."""
-    return [(name,part,*build(name,part,can)) for name,part in split(op,fields)]
+    return [(name,part,*build(name,part,can,quiet_at)) for name,part in split(op,fields)]
 
 
 def preview(op, fields):
@@ -179,7 +179,7 @@ def preview(op, fields):
     return dict(target=profile()['target'],sent=False,preview=body,**({'mood':mood[0][3]} if mood else {}))
 
 
-def build(op, fields, can=None):
+def build(op, fields, can=None, quiet_at=None):
     require(op in WRITE and isinstance(fields,dict),'Expected act, say or ask with JSON')
     require(not placeholders(fields),'Replace every <placeholder> from the template first')
     fields={k:v for k,v in fields.items() if k!='turn'}  # For this tool only. See moment().
@@ -215,7 +215,7 @@ def build(op, fields, can=None):
     if 'later' in fields:
         check_later(fields['later'],limits,reply_limit,face)
         for line in fields['later']:  # Only this tool knows the quiet hours. The relay sends a line at its time.
-            quiet=quiet_status(int(time.time())+line['after'])
+            quiet=quiet_at(line['after']) if quiet_at else quiet_status(int(time.time())+line['after'])
             require(not (quiet and quiet['active']),'later_in_quiet_hours')
     key=fields.get('requestId')
     require(isinstance(key,str) and re.fullmatch('[a-zA-Z0-9_:-]{1,80}',key),'Provide a stable requestId')
@@ -481,12 +481,12 @@ def played(seen):
 
 
 def moment(state):
-    """A short name for what Muse has said and noted and the user has answered so far. A message carries the one of the
+    """A short name for what Muse has said and the user has answered so far. A message carries the one of the
     turn that it was written from, so that an agent that took longer cannot put older words in the place of newer ones."""
     last=state.get('lastMessage') or {}
     # A line written ahead that goes out meanwhile changes nothing: it stands for the message that brought it.
     said=last.get('prepared') or last.get('id')
-    return hashlib.sha256(json.dumps([client.REF,said,state.get('lastAnsweredAt'),state['notes']]).encode()).hexdigest()[:6]
+    return hashlib.sha256(json.dumps([client.REF,said,state.get('lastAnsweredAt')]).encode()).hexdigest()[:6]
 
 
 def observe(margin=MOOD_AHEAD):
@@ -494,7 +494,11 @@ def observe(margin=MOOD_AHEAD):
     state=dict(read('context'),notes=getattr(client,'noted',list)())
     results=read('results')['results']
     info=client.call('/interactions/express')  # What the watch reported at its last sync.
-    quiet=quiet_status(state.get('now'))
+    return observed(state,results,info,quiet_status(state.get('now')),margin)
+
+
+def observed(state,results,info,quiet,margin):
+    """What the answers of the relay mean for Muse. The relay itself uses it for a Muse without this tool."""
     hush=bool(quiet and quiet['active'])
     current=profile()
     required=None if hush else required_action(state,info.get('performance'),margin)
@@ -805,11 +809,15 @@ def hook_events(worn=True):
     quiet=quiet_status(None)
     if quiet and quiet['active']:
         return []
-    seen=observe(MOOD_MARGIN)
+    return news(observe(MOOD_MARGIN),worn,since_look(),int(time.time())-paired_at())
+
+
+def news(seen,worn,since_look,since_pair):
+    """The events in one observation. The last two are seconds since Muse looked at the watch and since it was paired."""
     keys=answered(seen['results'])
-    if seen['called'] is False and int(time.time())-paired_at()>=NO_CALL:
+    if seen['called'] is False and since_pair>=NO_CALL:
         keys.append('watch_silent')
-    if worn and since_look()>=CHECK_GAP:
+    if worn and since_look>=CHECK_GAP:
         keys.append('check_due')
     press=greeting_offer(seen['state'],[])  # A question that ran out does not hide it. That wakes nobody.
     if press:
@@ -830,21 +838,25 @@ def fresh_events(path, events, missing=(), attended=False):
     """Events not signalled before. One that stays due is signalled again after REMIND_AFTER seconds,
     a check after CHECK_GAP. missing names the faces that did not answer: their earlier events stay known.
     While the watch is attended, whatever is due is left to whoever is up."""
-    now=int(time.time())
     try:
         old=json.loads(path.read_text())
     except (OSError, ValueError):
         old={}
-    old=old if isinstance(old,dict) else {}
+    fresh,known=unsaid(old if isinstance(old,dict) else {},events,int(time.time()),attended)
+    tmp=path.with_name(path.name+'.tmp')
+    kept={e:at for e,at in old.items() if e.split(':')[0] in missing} if isinstance(old,dict) else {}
+    tmp.write_text(json.dumps(dict(kept,**known)))
+    os.replace(tmp,path)
+    return fresh
+
+
+def unsaid(old,events,now,attended=False):
+    """The events to signal now, and when each of the current ones was signalled last."""
     def again(event):
         gap=CHECK_GAP if event.split(':')[-1]=='check_due' else REMIND_AFTER
         return event.endswith('_due') and now-old[event]>=gap
     fresh=[e for e in events if (type(old.get(e)) is not int or again(e)) and not (attended and e.endswith('_due'))]
-    tmp=path.with_name(path.name+'.tmp')
-    kept={e:at for e,at in old.items() if e.split(':')[0] in missing}
-    tmp.write_text(json.dumps(dict(kept,**{e:now if e in fresh else old[e] for e in events if e in fresh or e in old})))
-    os.replace(tmp,path)
-    return fresh
+    return fresh,{e:now if e in fresh else old[e] for e in events if e in fresh or e in old}
 
 
 def hook():

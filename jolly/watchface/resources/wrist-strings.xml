@@ -1,0 +1,22 @@
+<!-- From Wrist Core, watch/strings.json. Do not edit. -->
+<strings>
+  <string id="Days">SUNMONTUEWEDTHUFRISAT</string>
+  <string id="Stamp">$1$ $2$/$3$</string>
+  <string id="FoundMe">Paired with Muse!</string>
+  <string id="NotYet">Not yet. Hang on.</string>
+  <string id="SyncPaused">Sync paused</string>
+  <string id="Linked">Linked</string>
+  <string id="CheckPhone">Check phone</string>
+  <string id="Waiting">Waiting for Muse</string>
+  <string id="SeeCode">Hold to see the code</string>
+  <string id="Expired">Expired. Hold here.</string>
+  <string id="Hey">Hey. Hold to pair.</string>
+  <string id="StillHere">Hold here to pair.</string>
+  <string id="GiveCode">Pairing code for Muse</string>
+  <string id="OpenPage">On your phone, open</string>
+  <string id="Checking">Checking with Muse</string>
+  <string id="HoldReply">HOLD TO REPLY</string>
+  <string id="HoldNext">HOLD FOR NEXT</string>
+  <string id="HoldClose">HOLD TO CLOSE</string>
+  <string id="First">New? Start in Muse</string>
+</strings>

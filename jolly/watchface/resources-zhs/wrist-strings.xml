@@ -1,0 +1,22 @@
+<!-- From Wrist Core, watch/strings.json. Do not edit. -->
+<strings>
+  <string id="Days">日一二三四五六</string>
+  <string id="Stamp">$2$/$3$ 周$1$</string>
+  <string id="FoundMe">配对好了！</string>
+  <string id="NotYet">还没好，再等一下</string>
+  <string id="SyncPaused">同步已暂停</string>
+  <string id="Linked">已连上</string>
+  <string id="CheckPhone">请看手机</string>
+  <string id="Waiting">正在等 Muse</string>
+  <string id="SeeCode">等 Muse，长按看码</string>
+  <string id="Expired">配对码过期，长按</string>
+  <string id="Hey">嘿，长按配对 Muse</string>
+  <string id="StillHere">我还在，长按配对</string>
+  <string id="GiveCode">把配对码告诉 Muse</string>
+  <string id="OpenPage">用手机打开</string>
+  <string id="Checking">正在问 Muse</string>
+  <string id="HoldReply">长按回应</string>
+  <string id="HoldNext">长按翻页</string>
+  <string id="HoldClose">长按关闭</string>
+  <string id="First">第一次？先打开 Muse</string>
+</strings>

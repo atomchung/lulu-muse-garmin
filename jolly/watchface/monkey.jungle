@@ -1,0 +1,5 @@
+project.manifest = manifest.xml
+base.sourcePath = source
+base.resourcePath = resources
+# Smaller code: a watch face has 124 KB for everything.
+project.optimization = 3z
